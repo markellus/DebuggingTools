@@ -1,0 +1,5 @@
+BasedOnStyle: Microsoft
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterUnion: true
+  BeforeWhile: true
