@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.25)
+project(DebuggingTools LANGUAGES C)
+
+set(CMAKE_C_STANDARD 23)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_STANDARD_LIBRARIES "")
+set(CMAKE_C_EXTENSIONS OFF)
+
+file(GLOB_RECURSE LIB_SOURCES CONFIGURE_DEPENDS
+    src/*.c include/*.h public/include/*.h)
+
+add_library(gmDebuggingTools SHARED ${LIB_SOURCES})
+target_link_options(gmDebuggingTools PRIVATE -nostdlib -Wl,-e,DllMain)
+
+target_include_directories(gmDebuggingTools
+    PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/public/include>
+           $<INSTALL_INTERFACE:include>
+    PRIVATE include)
+
+file(GLOB_RECURSE TEST_SOURCES CONFIGURE_DEPENDS
+    test/*.c)
+
+add_executable(gmTests ${TEST_SOURCES})
+target_link_libraries(gmTests PRIVATE gmDebuggingTools)
+
+install(TARGETS gmDebuggingTools)
+install(DIRECTORY public/include/ DESTINATION include)
