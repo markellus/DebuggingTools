@@ -41,6 +41,8 @@ constexpr uint32_t PROTECTMODE_PAGE_READONLY  = 0x02;
 constexpr uint32_t PROTECTMODE_PAGE_READWRITE = 0x04;
 constexpr uint32_t PROTECTMODE_PAGE_WRITECOPY = 0x08;
 
+void gmOSInterfaceInit();
+
 /**
  * VirtualAlloc of kernel32.
  *

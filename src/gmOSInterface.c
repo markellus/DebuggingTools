@@ -37,16 +37,16 @@
 
 static typeof(&VirtualAlloc) VirtualAllocOS;
 
+void gmOSInterfaceInit()
+{
+  VirtualAllocOS = gmFunctionLoaderFind("VirtualAlloc");
+}
+
 void* gmVirtualAlloc(void* p_address, size_t lSize, uint32_t uiAllocationType, uint32_t uiProtect)
 {
   if (!VirtualAllocOS)
   {
-    VirtualAllocOS = gmFunctionLoaderFind("VirtualAlloc");
-
-    if (!VirtualAllocOS)
-    {
-      return nullptr;
-    }
+    return nullptr;
   }
 
   return VirtualAllocOS(p_address, lSize, uiAllocationType, uiProtect);

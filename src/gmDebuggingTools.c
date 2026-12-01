@@ -30,16 +30,24 @@
  */
 
 #include "gmDebuggingTools.h"
+#include "gmOSInterface.h"
 
 #include <stdint.h>
 
 typedef struct HINSTANCE__* HINSTANCE;
 
+constexpr uint32_t DLL_PROCESS_ATTACH = 1;
+
 int __stdcall DllMain(HINSTANCE instance, uint32_t reason, void* reserved)
 {
   (void)instance;
-  (void)reason;
   (void)reserved;
+
+  if (reason == DLL_PROCESS_ATTACH)
+  {
+    gmOSInterfaceInit();
+  }
+
   return 1;
 }
 

@@ -16,6 +16,7 @@ file(GLOB_RECURSE LIB_SOURCES CONFIGURE_DEPENDS
 
 add_library(gmDebuggingTools SHARED ${LIB_SOURCES})
 
+target_compile_options(gmDebuggingTools PRIVATE -Wall -Werror)
 target_link_options(gmDebuggingTools PRIVATE -nostdlib -Wl,-e,DllMain)
 
 target_include_directories(gmDebuggingTools
@@ -34,14 +35,17 @@ add_executable(gmTests ${TEST_SOURCES})
 target_link_libraries(gmTests PRIVATE gmDebuggingTools)
 
 target_include_directories(gmTests PRIVATE include)
+enable_testing()
+add_test(NAME gmTests COMMAND gmTests)
 
 ###############################################################################
 # FORMAT CHECK
 
-find_program(CLANG_FORMAT_EXE NAMES clang-format REQUIRED)
+find_program(CLANG_FORMAT NAMES clang-format REQUIRED)
+set(FORMAT_PARAMS --dry-run --Werror)
 
 add_custom_target(formatCheck
-    COMMAND ${CLANG_FORMAT_EXE} -i ${LIB_SOURCES} ${TEST_SOURCES}
+    COMMAND ${CLANG_FORMAT} ${FORMAT_PARAMS} ${LIB_SOURCES} ${TEST_SOURCES}
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     COMMENT "Checking formatting with clang-format"
     VERBATIM)
