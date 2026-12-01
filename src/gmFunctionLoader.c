@@ -141,9 +141,9 @@ static void* findInModule(const char* p_cBase, const IMAGE_DATA_DIRECTORY* p_dir
                           uint32_t uiDepth)
 {
   const IMAGE_EXPORT_DIRECTORY* p_exports = (const IMAGE_EXPORT_DIRECTORY*)(p_cBase + p_directory->VirtualAddress);
-  const DWORD* p_uiNames = (const DWORD*)(p_cBase + p_exports->AddressOfNames);
-  const WORD* p_iOrdinals = (const WORD*)(p_cBase + p_exports->AddressOfNameOrdinals);
-  const DWORD* p_uiFunctions = (const DWORD*)(p_cBase + p_exports->AddressOfFunctions);
+  const DWORD* p_uiNames                  = (const DWORD*)(p_cBase + p_exports->AddressOfNames);
+  const WORD* p_iOrdinals                 = (const WORD*)(p_cBase + p_exports->AddressOfNameOrdinals);
+  const DWORD* p_uiFunctions              = (const DWORD*)(p_cBase + p_exports->AddressOfFunctions);
 
   for (DWORD ui = 0; ui < p_exports->NumberOfNames; ++ui)
   {

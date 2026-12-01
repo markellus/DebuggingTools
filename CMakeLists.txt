@@ -5,6 +5,8 @@ set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_STANDARD_LIBRARIES "")
 set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_UNITY_BUILD ON)
+set(CMAKE_UNITY_BUILD_BATCH_SIZE 0)
 
 ###############################################################################
 # LIBRARY
@@ -32,6 +34,20 @@ add_executable(gmTests ${TEST_SOURCES})
 target_link_libraries(gmTests PRIVATE gmDebuggingTools)
 
 target_include_directories(gmTests PRIVATE include)
+
+###############################################################################
+# FORMAT CHECK
+
+find_program(CLANG_FORMAT_EXE NAMES clang-format REQUIRED)
+
+add_custom_target(formatCheck
+    COMMAND ${CLANG_FORMAT_EXE} -i ${LIB_SOURCES} ${TEST_SOURCES}
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    COMMENT "Checking formatting with clang-format"
+    VERBATIM)
+
+add_dependencies(gmDebuggingTools formatCheck)
+add_dependencies(gmTests formatCheck)
 
 install(TARGETS gmDebuggingTools)
 install(DIRECTORY public/include/ DESTINATION include)

@@ -5,5 +5,9 @@ BraceWrapping:
   AfterCaseLabel: true
   AfterUnion: true
   BeforeWhile: true
+InsertBraces: true
 DerivePointerAlignment: false
 PointerAlignment: Left
+AlignConsecutiveAssignments:
+  Enabled: true
+  AlignCompound: true

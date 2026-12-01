@@ -31,17 +31,19 @@
 
 #include "gmDebuggingTools.h"
 
-#include <windows.h>
+#include <stdint.h>
 
-BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
+typedef struct HINSTANCE__* HINSTANCE;
+
+int __stdcall DllMain(HINSTANCE instance, uint32_t reason, void* reserved)
 {
-    (void)instance;
-    (void)reason;
-    (void)reserved;
-    return TRUE;
+  (void)instance;
+  (void)reason;
+  (void)reserved;
+  return 1;
 }
 
 int gmDebuggingToolsVersion(void)
 {
-    return 1;
+  return 1;
 }
