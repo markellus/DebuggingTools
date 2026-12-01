@@ -36,6 +36,9 @@
 constexpr uint32_t ALLOCATIONTYPE_MEM_COMMIT  = 0x1000;
 constexpr uint32_t ALLOCATIONTYPE_MEM_RESERVE = 0x2000;
 
+constexpr uint32_t FREETYPE_MEM_DECOMMIT = 0x4000;
+constexpr uint32_t FREETYPE_MEM_RELEASE  = 0x8000;
+
 constexpr uint32_t PROTECTMODE_PAGE_NOACCESS  = 0x01;
 constexpr uint32_t PROTECTMODE_PAGE_READONLY  = 0x02;
 constexpr uint32_t PROTECTMODE_PAGE_READWRITE = 0x04;
@@ -49,3 +52,10 @@ void gmOSInterfaceInit();
  * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc
  */
 void* gmVirtualAlloc(void* p_address, size_t lSize, uint32_t uiAllocationType, uint32_t uiProtect);
+
+/**
+ * VirtualFree of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualfree
+ */
+bool gmVirtualFree(void* p_address, size_t lSize, uint32_t uiFreeType);

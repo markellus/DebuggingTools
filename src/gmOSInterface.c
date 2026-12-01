@@ -36,10 +36,12 @@
 #include <windows.h>
 
 static typeof(&VirtualAlloc) VirtualAllocOS;
+static typeof(&VirtualFree) VirtualFreeOS;
 
 void gmOSInterfaceInit()
 {
   VirtualAllocOS = gmFunctionLoaderFind("VirtualAlloc");
+  VirtualFreeOS  = gmFunctionLoaderFind("VirtualFree");
 }
 
 void* gmVirtualAlloc(void* p_address, size_t lSize, uint32_t uiAllocationType, uint32_t uiProtect)
@@ -50,4 +52,14 @@ void* gmVirtualAlloc(void* p_address, size_t lSize, uint32_t uiAllocationType, u
   }
 
   return VirtualAllocOS(p_address, lSize, uiAllocationType, uiProtect);
+}
+
+bool gmVirtualFree(void* p_address, size_t lSize, uint32_t uiFreeType)
+{
+  if (!VirtualFreeOS)
+  {
+    return false;
+  }
+
+  return VirtualFreeOS(p_address, lSize, uiFreeType);
 }
