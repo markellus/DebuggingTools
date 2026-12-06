@@ -7,6 +7,7 @@ set(CMAKE_C_STANDARD_LIBRARIES "")
 set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_UNITY_BUILD ON)
 set(CMAKE_UNITY_BUILD_BATCH_SIZE 0)
+set(GM_DEBUGGINGTOOLS_VERSION 1)
 
 ###############################################################################
 # LIBRARY
@@ -15,6 +16,13 @@ file(GLOB_RECURSE LIB_SOURCES CONFIGURE_DEPENDS
     src/*.c include/*.h public/include/*.h)
 
 add_library(gmDebuggingTools SHARED ${LIB_SOURCES})
+
+target_compile_definitions(gmDebuggingTools
+    PRIVATE GM_DEBUGGINGTOOLS_VERSION=${GM_DEBUGGINGTOOLS_VERSION})
+
+set_target_properties(gmDebuggingTools PROPERTIES
+    PREFIX "lib"
+    SUFFIX "-${GM_DEBUGGINGTOOLS_VERSION}${CMAKE_SHARED_LIBRARY_SUFFIX}")
 
 target_compile_options(gmDebuggingTools PRIVATE -Wall -Werror)
 target_link_options(gmDebuggingTools PRIVATE -nostdlib -Wl,-e,DllMain)

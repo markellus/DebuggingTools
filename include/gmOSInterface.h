@@ -31,6 +31,8 @@
 
 #pragma once
 
+#include <stdarg.h>
+#include <stddef.h>
 #include <stdint.h>
 
 constexpr uint32_t ALLOCATIONTYPE_MEM_COMMIT  = 0x1000;
@@ -66,3 +68,30 @@ bool gmVirtualFree(void* p_address, size_t lSize, uint32_t uiFreeType);
  * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualprotect
  */
 bool gmVirtualProtect(void* p_address, size_t lSize, uint32_t uiNewProtect, uint32_t* p_uiOldProtect);
+
+/**
+ * CreateFileW of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
+ */
+void* gmCreateFileW(const wchar_t* p_wcFileName, uint32_t uiDesiredAccess, uint32_t uiShareMode,
+                    uint32_t uiCreationDisposition, uint32_t uiFlagsAndAttributes);
+
+/**
+ * WriteFile of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-writefile
+ */
+bool gmWriteFile(void* p_file, const void* p_buffer, uint32_t uiSize);
+
+/**
+ * GetStdHandle of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/processenv/nf-processenv-getstdhandle
+ */
+void* gmGetStdHandle(uint32_t uiStdHandle);
+
+/**
+ * _vsnprintf of ntdll.
+ */
+int gmVsnprintf(char* p_cBuffer, size_t lSize, const char* p_cFormat, va_list vaList);
