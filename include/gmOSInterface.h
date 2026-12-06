@@ -59,3 +59,10 @@ void* gmVirtualAlloc(void* p_address, size_t lSize, uint32_t uiAllocationType, u
  * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualfree
  */
 bool gmVirtualFree(void* p_address, size_t lSize, uint32_t uiFreeType);
+
+/**
+ * VirtualProtect of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualprotect
+ */
+bool gmVirtualProtect(void* p_address, size_t lSize, uint32_t uiNewProtect, uint32_t* p_uiOldProtect);

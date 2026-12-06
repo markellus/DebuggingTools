@@ -37,11 +37,13 @@
 
 static typeof(&VirtualAlloc) VirtualAllocOS;
 static typeof(&VirtualFree) VirtualFreeOS;
+static typeof(&VirtualProtect) VirtualProtectOS;
 
 void gmOSInterfaceInit()
 {
-  VirtualAllocOS = gmFunctionLoaderFind("VirtualAlloc");
-  VirtualFreeOS  = gmFunctionLoaderFind("VirtualFree");
+  VirtualAllocOS   = gmFunctionLoaderFind("VirtualAlloc");
+  VirtualFreeOS    = gmFunctionLoaderFind("VirtualFree");
+  VirtualProtectOS = gmFunctionLoaderFind("VirtualProtect");
 }
 
 void* gmVirtualAlloc(void* p_address, size_t lSize, uint32_t uiAllocationType, uint32_t uiProtect)
@@ -62,4 +64,14 @@ bool gmVirtualFree(void* p_address, size_t lSize, uint32_t uiFreeType)
   }
 
   return VirtualFreeOS(p_address, lSize, uiFreeType);
+}
+
+bool gmVirtualProtect(void* p_address, size_t lSize, uint32_t uiNewProtect, uint32_t* p_uiOldProtect)
+{
+  if (!VirtualProtectOS)
+  {
+    return false;
+  }
+
+  return VirtualProtectOS(p_address, lSize, uiNewProtect, (PDWORD)p_uiOldProtect);
 }

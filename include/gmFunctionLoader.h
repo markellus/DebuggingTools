@@ -31,10 +31,25 @@
 
 #pragma once
 
+// STD
+#include <stdint.h>
+
 /**
  * Search through the export tables of loaded modules to find the function with the given name.
- * The first module in load order that exports the functions is returned.
  *
  * This should work regardless of the Windows version and which module actually provides the function.
+ *
+ * @return The first module in load order that exports the functions
  */
 void* gmFunctionLoaderFind(const char* p_cName);
+
+/**
+ * Replace all entríes in the import table of the loaded module p_cModule (file name like "msvcrt.dll")
+ * that are pointing to p_target with p_hook.
+ *
+ * The entries are matched by address, because a module can import the same function through
+ * kernel32, kernelbase or api-ms-win-*.
+ *
+ * @return The number of patched entries, or 0 if the module is not loaded or does not import p_target.
+ */
+uint32_t gmFunctionLoaderPatch(const char* p_cModule, const void* p_target, void* p_hook);

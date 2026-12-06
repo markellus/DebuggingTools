@@ -34,6 +34,7 @@
  */
 
 #include "gmFunctionLoader.h"
+#include "gmOSInterface.h"
 
 // OS
 #include <windows.h>
@@ -205,7 +206,106 @@ static void* findExport(const char* p_cModule, size_t lModuleLength, const char*
   return nullptr;
 }
 
+/**
+ * Check if the file name at the end of a full module path matches p_cName.
+ * THis is case insensitive because some import tables are all over the place.
+ */
+static bool isFileName(const UNICODE_STRING* p_path, const char* p_cName)
+{
+  const size_t lLength = p_path->Length / sizeof(WCHAR);
+  size_t lStart        = lLength;
+
+  while (lStart && p_path->Buffer[lStart - 1] != L'\\')
+  {
+    --lStart;
+  }
+
+  for (size_t l = lStart; l < lLength; ++l, ++p_cName)
+  {
+    if (!*p_cName || p_path->Buffer[l] > 0x7F || toLower((char)p_path->Buffer[l]) != toLower(*p_cName))
+    {
+      return false;
+    }
+  }
+
+  return !*p_cName;
+}
+
+/**
+ * Return the base address of the loaded module with the given file name, or nullptr if it is not loaded.
+ */
+static char* findModuleBase(const char* p_cModule)
+{
+  const LIST_ENTRY* p_head = &NtCurrentTeb()->ProcessEnvironmentBlock->Ldr->InMemoryOrderModuleList;
+
+  for (const LIST_ENTRY* p_link = p_head->Flink; p_link != p_head; p_link = p_link->Flink)
+  {
+    const LDR_DATA_TABLE_ENTRY* p_entry = CONTAINING_RECORD(p_link, LDR_DATA_TABLE_ENTRY, InMemoryOrderLinks);
+
+    if (isFileName(&p_entry->FullDllName, p_cModule))
+    {
+      return p_entry->DllBase;
+    }
+  }
+
+  return nullptr;
+}
+
 void* gmFunctionLoaderFind(const char* p_cName)
 {
   return findExport(nullptr, 0, p_cName, MAX_FORWARD_DEPTH);
+}
+
+uint32_t gmFunctionLoaderPatch(const char* p_cModule, const void* p_target, void* p_hook)
+{
+  char* p_cBase = findModuleBase(p_cModule);
+
+  if (!p_cBase || !p_target)
+  {
+    return 0;
+  }
+
+  const IMAGE_NT_HEADERS* p_nt = (const IMAGE_NT_HEADERS*)(p_cBase + ((const IMAGE_DOS_HEADER*)p_cBase)->e_lfanew);
+
+  if (p_nt->OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_IMPORT)
+  {
+    return 0;
+  }
+
+  uint32_t uiVirtualAddress = p_nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress;
+
+  if (!uiVirtualAddress)
+  {
+    return 0;
+  }
+
+  uint32_t uiPatched = 0;
+
+  for (const IMAGE_IMPORT_DESCRIPTOR* p_descriptor = (const IMAGE_IMPORT_DESCRIPTOR*)(p_cBase + uiVirtualAddress);
+       p_descriptor->Name; ++p_descriptor)
+  {
+    for (IMAGE_THUNK_DATA* p_thunk = (IMAGE_THUNK_DATA*)(p_cBase + p_descriptor->FirstThunk); p_thunk->u1.Function;
+         ++p_thunk)
+    {
+      if ((const void*)p_thunk->u1.Function != p_target)
+      {
+        continue;
+      }
+
+      // The import address table is usually read-only after loading
+      uint32_t uiProtect = 0;
+
+      if (!gmVirtualProtect(&p_thunk->u1.Function, sizeof(p_thunk->u1.Function), PROTECTMODE_PAGE_READWRITE,
+                            &uiProtect))
+      {
+        continue;
+      }
+
+      p_thunk->u1.Function = (ULONG_PTR)p_hook;
+      gmVirtualProtect(&p_thunk->u1.Function, sizeof(p_thunk->u1.Function), uiProtect, &uiProtect);
+      ++uiPatched;
+    }
+  }
+
+  return uiPatched;
 }
