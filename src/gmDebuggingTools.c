@@ -53,5 +53,5 @@ int __stdcall DllMain(HINSTANCE instance, uint32_t reason, void* reserved)
 
 int gmDebuggingToolsVersion(void)
 {
-  return 1;
+  return GM_DEBUGGINGTOOLS_VERSION;
 }

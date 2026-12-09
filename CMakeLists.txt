@@ -24,8 +24,11 @@ set_target_properties(gmDebuggingTools PROPERTIES
     PREFIX "lib"
     SUFFIX "-${GM_DEBUGGINGTOOLS_VERSION}${CMAKE_SHARED_LIBRARY_SUFFIX}")
 
-target_compile_options(gmDebuggingTools PRIVATE -Wall -Werror)
-target_link_options(gmDebuggingTools PRIVATE -nostdlib -Wl,-e,DllMain)
+target_compile_options(gmDebuggingTools
+    PRIVATE -Wall -Werror -fno-tree-loop-distribute-patterns)
+target_link_options(gmDebuggingTools
+    PRIVATE -nostdlib -Wl,-e,DllMain
+            "SHELL:-Xlinker --exclude-symbols=memcpy,memset")
 
 target_include_directories(gmDebuggingTools
     PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/public/include>
