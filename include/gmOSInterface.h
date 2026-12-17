@@ -70,6 +70,34 @@ bool gmVirtualFree(void* p_address, size_t lSize, uint32_t uiFreeType);
 bool gmVirtualProtect(void* p_address, size_t lSize, uint32_t uiNewProtect, uint32_t* p_uiOldProtect);
 
 /**
+ * HeapAlloc of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/heapapi/nf-heapapi-heapalloc
+ */
+void* gmHeapAlloc(void* p_heap, uint32_t uiFlags, size_t lSize);
+
+/**
+ * HeapFree of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/heapapi/nf-heapapi-heapfree
+ */
+bool gmHeapFree(void* p_heap, uint32_t uiFlags, void* p_memory);
+
+/**
+ * HeapReAlloc of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/heapapi/nf-heapapi-heaprealloc
+ */
+void* gmHeapReAlloc(void* p_heap, uint32_t uiFlags, void* p_memory, size_t lSize);
+
+/**
+ * HeapSize of kernel32. Returns (size_t)-1 on failure.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/heapapi/nf-heapapi-heapsize
+ */
+size_t gmHeapSize(void* p_heap, uint32_t uiFlags, const void* p_memory);
+
+/**
  * CreateFileW of kernel32.
  *
  * https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
@@ -95,3 +123,71 @@ void* gmGetStdHandle(uint32_t uiStdHandle);
  * _vsnprintf of ntdll.
  */
 int gmVsnprintf(char* p_cBuffer, size_t lSize, const char* p_cFormat, va_list vaList);
+
+/**
+ * VirtualQuery of kernel32. p_info points to a MEMORY_BASIC_INFORMATION.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualquery
+ */
+size_t gmVirtualQuery(const void* p_address, void* p_info, size_t lInfoSize);
+
+/**
+ * AcquireSRWLockExclusive of kernel32. p_lock points to an SRWLOCK.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-acquiresrwlockexclusive
+ */
+void gmAcquireSRWLockExclusive(void* p_lock);
+
+/**
+ * TryAcquireSRWLockExclusive of kernel32. p_lock points to an SRWLOCK.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-tryacquiresrwlockexclusive
+ */
+bool gmTryAcquireSRWLockExclusive(void* p_lock);
+
+/**
+ * ReleaseSRWLockExclusive of kernel32. p_lock points to an SRWLOCK.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-releasesrwlockexclusive
+ */
+void gmReleaseSRWLockExclusive(void* p_lock);
+
+/**
+ * GetCurrentThreadId of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getcurrentthreadid
+ */
+uint32_t gmGetCurrentThreadId();
+
+/**
+ * Sleep of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-sleep
+ */
+void gmSleep(uint32_t uiMilliseconds);
+
+/**
+ * GetTickCount64 of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-gettickcount64
+ */
+uint64_t gmGetTickCount64();
+
+/**
+ * RtlCaptureStackBackTrace of ntdll.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/debug/capturestackbacktrace
+ */
+uint16_t gmCaptureStackBackTrace(uint32_t uiFramesToSkip, uint32_t uiFramesToCapture, void** p_arrFrames);
+
+/**
+ * AddVectoredExceptionHandler of kernel32. p_handler is a PVECTORED_EXCEPTION_HANDLER.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-addvectoredexceptionhandler
+ */
+void* gmAddVectoredExceptionHandler(uint32_t uiFirst, void* p_handler);
+
+/**
+ * TerminateProcess of kernel32 for the current process.
+ */
+void gmTerminateCurrentProcess(uint32_t uiExitCode);
