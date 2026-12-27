@@ -46,6 +46,20 @@ constexpr uint32_t PROTECTMODE_PAGE_READONLY  = 0x02;
 constexpr uint32_t PROTECTMODE_PAGE_READWRITE = 0x04;
 constexpr uint32_t PROTECTMODE_PAGE_WRITECOPY = 0x08;
 
+constexpr uint32_t DESIREDACCESS_GENERIC_READ  = 0x80000000;
+constexpr uint32_t DESIREDACCESS_GENERIC_WRITE = 0x40000000;
+constexpr uint32_t DESIREDACCESS_FILE_MAP_READ = 0x0004;
+
+constexpr uint32_t SHAREMODE_FILE_SHARE_READ   = 0x01;
+constexpr uint32_t SHAREMODE_FILE_SHARE_DELETE = 0x04;
+
+constexpr uint32_t CREATIONDISPOSITION_CREATE_ALWAYS = 2;
+constexpr uint32_t CREATIONDISPOSITION_OPEN_EXISTING = 3;
+
+constexpr uint32_t FLAGSANDATTRIBUTES_FILE_ATTRIBUTE_NORMAL = 0x80;
+
+constexpr uint32_t STDHANDLE_STD_ERROR_HANDLE = (uint32_t)-12;
+
 void gmOSInterfaceInit();
 
 /**
@@ -104,6 +118,49 @@ size_t gmHeapSize(void* p_heap, uint32_t uiFlags, const void* p_memory);
  */
 void* gmCreateFileW(const wchar_t* p_wcFileName, uint32_t uiDesiredAccess, uint32_t uiShareMode,
                     uint32_t uiCreationDisposition, uint32_t uiFlagsAndAttributes);
+
+/**
+ * GetFileSizeEx of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfilesizeex
+ */
+bool gmGetFileSizeEx(void* p_file, uint64_t* p_uiSize);
+
+/**
+ * CreateFileMappingW of kernel32 for the whole file, without a name. Returns nullptr on failure.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-createfilemappingw
+ */
+void* gmCreateFileMappingW(void* p_file, uint32_t uiProtect);
+
+/**
+ * MapViewOfFile of kernel32 for the whole mapping.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-mapviewoffile
+ */
+void* gmMapViewOfFile(void* p_mapping, uint32_t uiDesiredAccess);
+
+/**
+ * UnmapViewOfFile of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-unmapviewoffile
+ */
+bool gmUnmapViewOfFile(const void* p_view);
+
+/**
+ * CloseHandle of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/handleapi/nf-handleapi-closehandle
+ */
+bool gmCloseHandle(void* p_handle);
+
+/**
+ * MultiByteToWideChar of kernel32, without flags.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/stringapiset/nf-stringapiset-multibytetowidechar
+ */
+int gmMultiByteToWideChar(uint32_t uiCodePage, const char* p_cText, int iTextLength, wchar_t* p_wcBuffer,
+                          int iBufferLength);
 
 /**
  * WriteFile of kernel32.

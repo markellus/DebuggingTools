@@ -41,12 +41,6 @@
  */
 constexpr size_t PRINTBUFFER_CAPACITY = 1024;
 
-constexpr uint32_t GENERIC_WRITE_ACCESS       = 0x40000000;
-constexpr uint32_t FILE_SHARE_READ_MODE       = 0x00000001;
-constexpr uint32_t CREATE_ALWAYS_DISPOSITION  = 2;
-constexpr uint32_t FILE_ATTRIBUTE_NORMAL_FLAG = 0x80;
-constexpr uint32_t STD_ERROR_HANDLE_ID        = (uint32_t)-12;
-
 /**
  * An optional handle to a log file.
  */
@@ -59,8 +53,8 @@ void gmLoggerInit(const gmDebuggingToolsConfig* p_config)
     return;
   }
 
-  g_p_logFile = gmCreateFileW(p_config->p_wcLogFile, GENERIC_WRITE_ACCESS, FILE_SHARE_READ_MODE,
-                              CREATE_ALWAYS_DISPOSITION, FILE_ATTRIBUTE_NORMAL_FLAG);
+  g_p_logFile = gmCreateFileW(p_config->p_wcLogFile, DESIREDACCESS_GENERIC_WRITE, SHAREMODE_FILE_SHARE_READ,
+                              CREATIONDISPOSITION_CREATE_ALWAYS, FLAGSANDATTRIBUTES_FILE_ATTRIBUTE_NORMAL);
 
   if (!g_p_logFile)
   {
@@ -85,7 +79,7 @@ void gmLoggerPrint(const char* p_cFormat, ...)
     iFormatted = PRINTBUFFER_CAPACITY;
   }
 
-  void* p_stderr = gmGetStdHandle(STD_ERROR_HANDLE_ID);
+  void* p_stderr = gmGetStdHandle(STDHANDLE_STD_ERROR_HANDLE);
 
   if (p_stderr)
   {

@@ -40,3 +40,13 @@ void* memcpy(void* p_destination, const void* p_source, size_t lSize);
 void* memset(void* p_destination, int iValue, size_t lSize);
 
 void* memsetU8(void* p_destination, uint8_t uiValue, size_t lSize);
+
+/**
+ * Compares two zero terminated strings.
+ */
+bool stringCompare(const char* p_cA, const char* p_cB);
+
+/**
+ * Sort an array with a given comparator function.
+ */
+void arraySort(void* p_array, size_t lCount, size_t lSize, int (*compare)(const void*, const void*));

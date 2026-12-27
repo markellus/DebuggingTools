@@ -46,6 +46,12 @@ static typeof(&HeapSize) HeapSizeOS;
 
 static typeof(&CreateFileW) CreateFileWOS;
 static typeof(&WriteFile) WriteFileOS;
+static typeof(&GetFileSizeEx) GetFileSizeExOS;
+static typeof(&CreateFileMappingW) CreateFileMappingWOS;
+static typeof(&MapViewOfFile) MapViewOfFileOS;
+static typeof(&UnmapViewOfFile) UnmapViewOfFileOS;
+static typeof(&CloseHandle) CloseHandleOS;
+static typeof(&MultiByteToWideChar) MultiByteToWideCharOS;
 static typeof(&GetStdHandle) GetStdHandleOS;
 static typeof(&VirtualQuery) VirtualQueryOS;
 static typeof(&AcquireSRWLockExclusive) AcquireSRWLockExclusiveOS;
@@ -61,30 +67,36 @@ static int (*VsnprintfOS)(char*, size_t, const char*, va_list);
 
 void gmOSInterfaceInit()
 {
-  VirtualAllocOS   = gmFunctionLoaderFind("VirtualAlloc");
-  VirtualFreeOS    = gmFunctionLoaderFind("VirtualFree");
-  VirtualProtectOS = gmFunctionLoaderFind("VirtualProtect");
+  VirtualAllocOS   = gmFunctionLoaderFind("VirtualAlloc", nullptr);
+  VirtualFreeOS    = gmFunctionLoaderFind("VirtualFree", nullptr);
+  VirtualProtectOS = gmFunctionLoaderFind("VirtualProtect", nullptr);
 
-  HeapAllocOS   = gmFunctionLoaderFind("HeapAlloc");
-  HeapFreeOS    = gmFunctionLoaderFind("HeapFree");
-  HeapReallocOS = gmFunctionLoaderFind("HeapReAlloc");
-  HeapSizeOS    = gmFunctionLoaderFind("HeapSize");
+  HeapAllocOS   = gmFunctionLoaderFind("HeapAlloc", nullptr);
+  HeapFreeOS    = gmFunctionLoaderFind("HeapFree", nullptr);
+  HeapReallocOS = gmFunctionLoaderFind("HeapReAlloc", nullptr);
+  HeapSizeOS    = gmFunctionLoaderFind("HeapSize", nullptr);
 
-  CreateFileWOS  = gmFunctionLoaderFind("CreateFileW");
-  WriteFileOS    = gmFunctionLoaderFind("WriteFile");
-  GetStdHandleOS = gmFunctionLoaderFind("GetStdHandle");
-  VsnprintfOS    = gmFunctionLoaderFind("_vsnprintf");
+  CreateFileWOS         = gmFunctionLoaderFind("CreateFileW", nullptr);
+  WriteFileOS           = gmFunctionLoaderFind("WriteFile", nullptr);
+  GetFileSizeExOS       = gmFunctionLoaderFind("GetFileSizeEx", nullptr);
+  CreateFileMappingWOS  = gmFunctionLoaderFind("CreateFileMappingW", nullptr);
+  MapViewOfFileOS       = gmFunctionLoaderFind("MapViewOfFile", nullptr);
+  UnmapViewOfFileOS     = gmFunctionLoaderFind("UnmapViewOfFile", nullptr);
+  CloseHandleOS         = gmFunctionLoaderFind("CloseHandle", nullptr);
+  MultiByteToWideCharOS = gmFunctionLoaderFind("MultiByteToWideChar", nullptr);
+  GetStdHandleOS        = gmFunctionLoaderFind("GetStdHandle", nullptr);
+  VsnprintfOS           = gmFunctionLoaderFind("_vsnprintf", nullptr);
 
-  VirtualQueryOS                = gmFunctionLoaderFind("VirtualQuery");
-  AcquireSRWLockExclusiveOS     = gmFunctionLoaderFind("AcquireSRWLockExclusive");
-  ReleaseSRWLockExclusiveOS     = gmFunctionLoaderFind("ReleaseSRWLockExclusive");
-  TryAcquireSRWLockExclusiveOS  = gmFunctionLoaderFind("TryAcquireSRWLockExclusive");
-  GetCurrentThreadIdOS          = gmFunctionLoaderFind("GetCurrentThreadId");
-  SleepOS                       = gmFunctionLoaderFind("Sleep");
-  GetTickCount64OS              = gmFunctionLoaderFind("GetTickCount64");
-  RtlCaptureStackBackTraceOS    = gmFunctionLoaderFind("RtlCaptureStackBackTrace");
-  AddVectoredExceptionHandlerOS = gmFunctionLoaderFind("AddVectoredExceptionHandler");
-  TerminateProcessOS            = gmFunctionLoaderFind("TerminateProcess");
+  VirtualQueryOS                = gmFunctionLoaderFind("VirtualQuery", nullptr);
+  AcquireSRWLockExclusiveOS     = gmFunctionLoaderFind("AcquireSRWLockExclusive", nullptr);
+  ReleaseSRWLockExclusiveOS     = gmFunctionLoaderFind("ReleaseSRWLockExclusive", nullptr);
+  TryAcquireSRWLockExclusiveOS  = gmFunctionLoaderFind("TryAcquireSRWLockExclusive", nullptr);
+  GetCurrentThreadIdOS          = gmFunctionLoaderFind("GetCurrentThreadId", nullptr);
+  SleepOS                       = gmFunctionLoaderFind("Sleep", nullptr);
+  GetTickCount64OS              = gmFunctionLoaderFind("GetTickCount64", nullptr);
+  RtlCaptureStackBackTraceOS    = gmFunctionLoaderFind("RtlCaptureStackBackTrace", nullptr);
+  AddVectoredExceptionHandlerOS = gmFunctionLoaderFind("AddVectoredExceptionHandler", nullptr);
+  TerminateProcessOS            = gmFunctionLoaderFind("TerminateProcess", nullptr);
 }
 
 void* gmVirtualAlloc(void* p_address, size_t lSize, uint32_t uiAllocationType, uint32_t uiProtect)
@@ -180,6 +192,70 @@ bool gmWriteFile(void* p_file, const void* p_buffer, uint32_t uiSize)
 
   DWORD uiWritten = 0;
   return WriteFileOS(p_file, p_buffer, uiSize, &uiWritten, nullptr);
+}
+
+bool gmGetFileSizeEx(void* p_file, uint64_t* p_uiSize)
+{
+  LARGE_INTEGER size;
+
+  if (!GetFileSizeExOS || !GetFileSizeExOS(p_file, &size))
+  {
+    return false;
+  }
+
+  *p_uiSize = (uint64_t)size.QuadPart;
+  return true;
+}
+
+void* gmCreateFileMappingW(void* p_file, uint32_t uiProtect)
+{
+  if (!CreateFileMappingWOS)
+  {
+    return nullptr;
+  }
+
+  return CreateFileMappingWOS(p_file, nullptr, uiProtect, 0, 0, nullptr);
+}
+
+void* gmMapViewOfFile(void* p_mapping, uint32_t uiDesiredAccess)
+{
+  if (!MapViewOfFileOS)
+  {
+    return nullptr;
+  }
+
+  return MapViewOfFileOS(p_mapping, uiDesiredAccess, 0, 0, 0);
+}
+
+bool gmUnmapViewOfFile(const void* p_view)
+{
+  if (!UnmapViewOfFileOS)
+  {
+    return false;
+  }
+
+  return UnmapViewOfFileOS(p_view);
+}
+
+bool gmCloseHandle(void* p_handle)
+{
+  if (!CloseHandleOS)
+  {
+    return false;
+  }
+
+  return CloseHandleOS(p_handle);
+}
+
+int gmMultiByteToWideChar(uint32_t uiCodePage, const char* p_cText, int iTextLength, wchar_t* p_wcBuffer,
+                          int iBufferLength)
+{
+  if (!MultiByteToWideCharOS)
+  {
+    return 0;
+  }
+
+  return MultiByteToWideCharOS(uiCodePage, 0, p_cText, iTextLength, p_wcBuffer, iBufferLength);
 }
 
 void* gmGetStdHandle(uint32_t uiStdHandle)

@@ -52,3 +52,58 @@ void* memsetU8(void* p_destination, uint8_t uiValue, size_t lSize)
   __stosb(p_destination, uiValue, lSize);
   return p_destination;
 }
+
+bool stringCompare(const char* p_cA, const char* p_cB)
+{
+  while (*p_cA && *p_cA == *p_cB)
+  {
+    ++p_cA;
+    ++p_cB;
+  }
+
+  return *p_cA == *p_cB;
+}
+
+static void swapElements(char* p_cA, char* p_cB, size_t lSize)
+{
+  for (size_t l = 0; l < lSize; ++l)
+  {
+    const char c = p_cA[l];
+    p_cA[l]      = p_cB[l];
+    p_cB[l]      = c;
+  }
+}
+
+void arraySort(void* p_array, size_t lCount, size_t lSize, int (*compare)(const void*, const void*))
+{
+  // heap sort
+  char* p_cArray = p_array;
+
+  for (size_t lEnd = lCount, lStart = lCount / 2; lEnd > 1;)
+  {
+    if (lStart > 0)
+    {
+      --lStart;
+    }
+    else
+    {
+      --lEnd;
+      swapElements(p_cArray, p_cArray + lEnd * lSize, lSize);
+    }
+
+    for (size_t lRoot = lStart, lChild; (lChild = 2 * lRoot + 1) < lEnd; lRoot = lChild)
+    {
+      if (lChild + 1 < lEnd && compare(p_cArray + lChild * lSize, p_cArray + (lChild + 1) * lSize) < 0)
+      {
+        ++lChild;
+      }
+
+      if (compare(p_cArray + lRoot * lSize, p_cArray + lChild * lSize) >= 0)
+      {
+        break;
+      }
+
+      swapElements(p_cArray + lRoot * lSize, p_cArray + lChild * lSize, lSize);
+    }
+  }
+}
