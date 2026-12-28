@@ -251,9 +251,23 @@ static char* findModuleBase(const char* p_cModule)
   return nullptr;
 }
 
-void* gmFunctionLoaderFind(const char* p_cName)
+void* gmFunctionLoaderFind(const char* p_cName, const char* p_cModule)
 {
-  return findExport(nullptr, 0, p_cName, MAX_FORWARD_DEPTH);
+  if (!p_cModule)
+  {
+    return findExport(nullptr, 0, p_cName, MAX_FORWARD_DEPTH);
+  }
+  else
+  {
+    const char* p_cBase = findModuleBase(p_cModule);
+    return p_cBase ? gmFunctionLoaderFindAt(p_cName, p_cBase) : nullptr;
+  }
+}
+
+void* gmFunctionLoaderFindAt(const char* p_cName, const char* p_cBase)
+{
+  const IMAGE_DATA_DIRECTORY* p_directory = getExportDataDirectory(p_cBase);
+  return p_directory ? findInModule(p_cBase, p_directory, p_cName, MAX_FORWARD_DEPTH) : nullptr;
 }
 
 uint32_t gmFunctionLoaderPatch(const char* p_cModule, const void* p_target, void* p_hook)
@@ -308,4 +322,19 @@ uint32_t gmFunctionLoaderPatch(const char* p_cModule, const void* p_target, void
   }
 
   return uiPatched;
+}
+
+void gmFunctionLoaderForEachModule(void (*p_callback)(const char*, size_t, const wchar_t*, size_t))
+{
+  const LIST_ENTRY* p_head = &NtCurrentTeb()->ProcessEnvironmentBlock->Ldr->InMemoryOrderModuleList;
+
+  for (const LIST_ENTRY* p_link = p_head->Flink; p_link != p_head; p_link = p_link->Flink)
+  {
+    const LDR_DATA_TABLE_ENTRY* p_entry = CONTAINING_RECORD(p_link, LDR_DATA_TABLE_ENTRY, InMemoryOrderLinks);
+    const char* p_cBase                 = p_entry->DllBase;
+    const IMAGE_NT_HEADERS* p_nt = (const IMAGE_NT_HEADERS*)(p_cBase + ((const IMAGE_DOS_HEADER*)p_cBase)->e_lfanew);
+
+    p_callback(p_cBase, p_nt->OptionalHeader.SizeOfImage, p_entry->FullDllName.Buffer,
+               p_entry->FullDllName.Length / sizeof(WCHAR));
+  }
 }

@@ -56,11 +56,6 @@ constexpr const char FILESECTION_DEBUGLINES_STRINGS[] = ".debug_line_str";
 constexpr const char FILESECTION_DEBUGSTRINGS[]       = ".debug_str";
 
 /**
- * Number of modules that can be looked up until the next gmDwarfSupportRelease.
- */
-constexpr size_t MAX_MODULES = 512;
-
-/**
  * Maximum number of fields of a DWARF 5 directory or file entry.
  */
 constexpr uint32_t MAX_FORMAT_FIELDS = 16;
@@ -115,9 +110,6 @@ typedef struct
  */
 typedef struct
 {
-  /**
-   * nullptr if the file name is relative to the compilation directory, which only .debug_info knows
-   */
   const char* p_cDirectory;
   const char* p_cName;
 } SourceFile;
@@ -147,19 +139,10 @@ typedef struct
   uint64_t uiImageBase;
 } LineContext;
 
-typedef struct
+struct gmDwarf
 {
-  const char* p_cBase;
-
   /**
-   * Time stamp and size of the loaded image.
-   * A different DLL loaded later at the same address must have its own entry.
-   */
-  uint32_t uiTimeStamp;
-  uint32_t uiImageSize;
-
-  /**
-   * The mapped module file, unmapped by gmDwarfSupportRelease
+   * The mapped module file
    */
   gmBinaryData file;
 
@@ -189,17 +172,15 @@ typedef struct
   const IMAGE_SYMBOL* p_symbolTable;
 
   /**
-   * The COFF string table. It holds symbol and section names longer than 8 chars.
+   * The COFF string table.
    */
   gmBinaryData symbolNames;
-} ModuleInfo;
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-/// VARIABLES
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-static ModuleInfo g_arrModules[MAX_MODULES];
-static size_t g_lModules;
+  /**
+   * Storage of the last found function name if it is stored in the symbol
+   */
+  char p_cShortName[9];
+};
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 /// IMPLEMENTATION
@@ -748,7 +729,7 @@ static gmBinaryData fileSection(const uint8_t* p_view, size_t lSize, const IMAGE
 /**
  * Collects the function symbols of the COFF symbol table, if the file has one.
  */
-static void loadSymbols(ModuleInfo* p_module, const uint8_t* p_view, size_t lSize, const IMAGE_NT_HEADERS* p_nt)
+static void loadSymbols(gmDwarf* p_dwarf, const uint8_t* p_view, size_t lSize, const IMAGE_NT_HEADERS* p_nt)
 {
   const uint64_t uiTableOffset = p_nt->FileHeader.PointerToSymbolTable;
   const uint64_t uiEntries     = p_nt->FileHeader.NumberOfSymbols;
@@ -759,73 +740,56 @@ static void loadSymbols(ModuleInfo* p_module, const uint8_t* p_view, size_t lSiz
   }
 
   // Sized for the worst case
-  p_module->p_symbols =
+  p_dwarf->p_symbols =
       gmVirtualAlloc(nullptr, uiEntries * sizeof(FunctionSymbol),
                      ALLOCATIONTYPE_MEM_RESERVE | ALLOCATIONTYPE_MEM_COMMIT, PROTECTMODE_PAGE_READWRITE);
 
-  if (!p_module->p_symbols)
+  if (!p_dwarf->p_symbols)
   {
     return;
   }
 
-  p_module->p_symbolTable                = (const IMAGE_SYMBOL*)(p_view + uiTableOffset);
+  p_dwarf->p_symbolTable                 = (const IMAGE_SYMBOL*)(p_view + uiTableOffset);
   const IMAGE_SECTION_HEADER* p_sections = IMAGE_FIRST_SECTION(p_nt);
 
-  for (uint64_t ui = 0; ui < uiEntries; ui += 1ull + p_module->p_symbolTable[ui].NumberOfAuxSymbols)
+  for (uint64_t ui = 0; ui < uiEntries; ui += 1ull + p_dwarf->p_symbolTable[ui].NumberOfAuxSymbols)
   {
-    const IMAGE_SYMBOL* p_symbol = &p_module->p_symbolTable[ui];
+    const IMAGE_SYMBOL* p_symbol = &p_dwarf->p_symbolTable[ui];
 
     if (ISFCN(p_symbol->Type) && p_symbol->SectionNumber >= 1 &&
         p_symbol->SectionNumber <= p_nt->FileHeader.NumberOfSections)
     {
-      p_module->p_symbols[p_module->lSymbols++] =
+      p_dwarf->p_symbols[p_dwarf->lSymbols++] =
           (FunctionSymbol){p_sections[p_symbol->SectionNumber - 1].VirtualAddress + p_symbol->Value, (uint32_t)ui};
     }
   }
 
-  arraySort(p_module->p_symbols, p_module->lSymbols, sizeof(FunctionSymbol), compareRva);
+  arraySort(p_dwarf->p_symbols, p_dwarf->lSymbols, sizeof(FunctionSymbol), compareRva);
 }
 
 /**
  * Reads the symbols and line table of the module file, if the file has them.
  */
-static void loadModuleSymbols(ModuleInfo* p_module, const wchar_t* p_wcPath, const IMAGE_NT_HEADERS* p_loaded)
+static void loadModuleSymbols(gmDwarf* p_dwarf, const IMAGE_NT_HEADERS* p_nt)
 {
-  p_module->file               = gmBinaryReaderMap(p_wcPath);
-  const uint8_t* p_view        = p_module->file.p_data;
-  const size_t lSize           = p_module->file.lSize;
-  const IMAGE_NT_HEADERS* p_nt = lSize ? fileHeaders(p_view, lSize) : nullptr;
-
-  if (!p_nt)
-  {
-    return;
-  }
-
-  p_module->uiImageBase = p_nt->OptionalHeader.ImageBase;
-
-  // Catch cases where a loaded module is renamed and another dll is loaded at the same place.
-  if (p_nt->FileHeader.TimeDateStamp != p_loaded->FileHeader.TimeDateStamp ||
-      p_nt->OptionalHeader.SizeOfImage != p_loaded->OptionalHeader.SizeOfImage ||
-      p_nt->OptionalHeader.CheckSum != p_loaded->OptionalHeader.CheckSum)
-  {
-    return;
-  }
+  const uint8_t* p_view = p_dwarf->file.p_data;
+  const size_t lSize    = p_dwarf->file.lSize;
 
   const uint64_t uiStringsOffset =
       p_nt->FileHeader.PointerToSymbolTable + p_nt->FileHeader.NumberOfSymbols * (uint64_t)IMAGE_SIZEOF_SYMBOL;
 
   if (p_nt->FileHeader.PointerToSymbolTable && uiStringsOffset < lSize)
   {
-    p_module->symbolNames = (gmBinaryData){p_view + uiStringsOffset, lSize - uiStringsOffset};
+    p_dwarf->symbolNames = (gmBinaryData){p_view + uiStringsOffset, lSize - uiStringsOffset};
   }
 
-  loadSymbols(p_module, p_view, lSize, p_nt);
+  loadSymbols(p_dwarf, p_view, lSize, p_nt);
 
-  const gmBinaryData line   = fileSection(p_view, lSize, p_nt, p_module->symbolNames, FILESECTION_DEBUGLINES);
+  const gmBinaryData line   = fileSection(p_view, lSize, p_nt, p_dwarf->symbolNames, FILESECTION_DEBUGLINES);
   const LineContext context = {
-      .lineStrings = fileSection(p_view, lSize, p_nt, p_module->symbolNames, FILESECTION_DEBUGLINES_STRINGS),
-      .strings     = fileSection(p_view, lSize, p_nt, p_module->symbolNames, FILESECTION_DEBUGSTRINGS),
-      .uiImageBase = p_module->uiImageBase,
+      .lineStrings = fileSection(p_view, lSize, p_nt, p_dwarf->symbolNames, FILESECTION_DEBUGLINES_STRINGS),
+      .strings     = fileSection(p_view, lSize, p_nt, p_dwarf->symbolNames, FILESECTION_DEBUGSTRINGS),
+      .uiImageBase = p_dwarf->uiImageBase,
   };
   size_t lRows  = 0;
   size_t lFiles = 0;
@@ -845,134 +809,102 @@ static void loadModuleSymbols(ModuleInfo* p_module, const wchar_t* p_wcPath, con
     return;
   }
 
-  p_module->p_files = (SourceFile*)p_cTables;
-  p_module->p_rows  = (gmLineRow*)(p_cTables + lFiles * sizeof(SourceFile));
-  parseLinePrograms(line, &context, p_module->p_rows, &p_module->lRows, p_module->p_files, &p_module->lFiles);
-  arraySort(p_module->p_rows, p_module->lRows, sizeof(gmLineRow), compareLines);
+  p_dwarf->p_files = (SourceFile*)p_cTables;
+  p_dwarf->p_rows  = (gmLineRow*)(p_cTables + lFiles * sizeof(SourceFile));
+  parseLinePrograms(line, &context, p_dwarf->p_rows, &p_dwarf->lRows, p_dwarf->p_files, &p_dwarf->lFiles);
+  arraySort(p_dwarf->p_rows, p_dwarf->lRows, sizeof(gmLineRow), compareLines);
 }
 
-/**
- * Returns the entry of the loaded module at p_cBase.
- * If the symbols for the module are not loaded, they are loaded now.
- */
-static ModuleInfo* findModule(const char* p_cBase, const wchar_t* p_wcPath)
+///////////////////////
+/// OPEN AND LOOKUP
+
+gmDwarf* gmDwarfSupportOpen(const char* p_cBase, const wchar_t* p_wcModulePath)
 {
-  const IMAGE_NT_HEADERS* p_nt = (const IMAGE_NT_HEADERS*)(p_cBase + ((const IMAGE_DOS_HEADER*)p_cBase)->e_lfanew);
+  const IMAGE_NT_HEADERS* p_loaded = (const IMAGE_NT_HEADERS*)(p_cBase + ((const IMAGE_DOS_HEADER*)p_cBase)->e_lfanew);
+  const gmBinaryData file          = gmBinaryReaderMap(p_wcModulePath);
 
-  for (size_t l = 0; l < g_lModules; ++l)
-  {
-    ModuleInfo* p_module = &g_arrModules[l];
-
-    if (p_module->p_cBase == p_cBase && p_module->uiTimeStamp == p_nt->FileHeader.TimeDateStamp &&
-        p_module->uiImageSize == p_nt->OptionalHeader.SizeOfImage)
-    {
-      return p_module;
-    }
-  }
-
-  if (g_lModules == MAX_MODULES)
+  if (!file.lSize)
   {
     return nullptr;
   }
 
-  ModuleInfo* p_module  = &g_arrModules[g_lModules++];
-  p_module->p_cBase     = p_cBase;
-  p_module->uiTimeStamp = p_nt->FileHeader.TimeDateStamp;
-  p_module->uiImageSize = p_nt->OptionalHeader.SizeOfImage;
+  const IMAGE_NT_HEADERS* p_nt = fileHeaders(file.p_data, file.lSize);
+  gmDwarf* p_dwarf =
+      p_nt ? gmVirtualAlloc(nullptr, sizeof(gmDwarf), ALLOCATIONTYPE_MEM_RESERVE | ALLOCATIONTYPE_MEM_COMMIT,
+                            PROTECTMODE_PAGE_READWRITE)
+           : nullptr;
 
-  loadModuleSymbols(p_module, p_wcPath, p_nt);
-  return p_module;
-}
-
-///////////////////////
-/// LOOKUP
-
-static void lookupLine(const ModuleInfo* p_module, uint32_t uiRva, gmSourceLocation* p_location)
-{
-  const size_t lRows = countUpTo(p_module->p_rows, p_module->lRows, sizeof(gmLineRow), uiRva);
-
-  if (lRows && p_module->p_rows[lRows - 1].uiFile < p_module->lFiles)
+  if (!p_dwarf)
   {
-    const SourceFile* p_file = &p_module->p_files[p_module->p_rows[lRows - 1].uiFile];
-    gmDebugInfoSetSource(p_location, p_file->p_cDirectory, p_file->p_cName ? p_file->p_cName : "?",
-                         p_module->p_rows[lRows - 1].uiLine);
+    gmBinaryReaderUnmap(file);
+    return nullptr;
   }
+
+  p_dwarf->file        = file;
+  p_dwarf->uiImageBase = p_nt->OptionalHeader.ImageBase;
+
+  // Catch cases where a loaded module is renamed and another dll is loaded at the same place.
+  if (p_nt->FileHeader.TimeDateStamp == p_loaded->FileHeader.TimeDateStamp &&
+      p_nt->OptionalHeader.SizeOfImage == p_loaded->OptionalHeader.SizeOfImage &&
+      p_nt->OptionalHeader.CheckSum == p_loaded->OptionalHeader.CheckSum)
+  {
+    loadModuleSymbols(p_dwarf, p_nt);
+  }
+
+  return p_dwarf;
 }
 
-/**
- * Finds the function that contains the code at uiRva in the symbol table.
- */
-static void lookupFunction(const ModuleInfo* p_module, uint32_t uiRva, gmSourceLocation* p_location)
+void gmDwarfSupportClose(gmDwarf* p_dwarf)
 {
-  const size_t lSymbols = countUpTo(p_module->p_symbols, p_module->lSymbols, sizeof(FunctionSymbol), uiRva);
+  if (p_dwarf->p_files)
+  {
+    gmVirtualFree(p_dwarf->p_files, 0, FREETYPE_MEM_RELEASE); // p_rows is in the same block
+  }
+
+  if (p_dwarf->p_symbols)
+  {
+    gmVirtualFree(p_dwarf->p_symbols, 0, FREETYPE_MEM_RELEASE);
+  }
+
+  gmBinaryReaderUnmap(p_dwarf->file);
+  gmVirtualFree(p_dwarf, 0, FREETYPE_MEM_RELEASE);
+}
+
+uint64_t gmDwarfSupportImageBase(const gmDwarf* p_dwarf)
+{
+  return p_dwarf->uiImageBase;
+}
+
+const char* gmDwarfSupportFindFunction(gmDwarf* p_dwarf, uint32_t uiRva, uint32_t* p_uiStartRva)
+{
+  const size_t lSymbols = countUpTo(p_dwarf->p_symbols, p_dwarf->lSymbols, sizeof(FunctionSymbol), uiRva);
 
   if (!lSymbols)
   {
-    return;
+    return nullptr;
   }
 
-  const FunctionSymbol* p_function = &p_module->p_symbols[lSymbols - 1];
-  const IMAGE_SYMBOL* p_symbol     = &p_module->p_symbolTable[p_function->uiIndex];
-  char p_cShortName[9]             = {0};
+  const FunctionSymbol* p_function = &p_dwarf->p_symbols[lSymbols - 1];
+  const IMAGE_SYMBOL* p_symbol     = &p_dwarf->p_symbolTable[p_function->uiIndex];
+  *p_uiStartRva                    = p_function->uiRva;
 
   // Names up to 8 chars are stored in the symbol. They not zero terminated if they have exactly 8!
-  const char* p_cName = p_symbol->N.Name.Short ? memcpy(p_cShortName, p_symbol->N.ShortName, 8)
-                                               : gmBinaryReaderStringAt(p_module->symbolNames, p_symbol->N.Name.Long);
-
-  if (p_cName)
-  {
-    gmDebugInfoSetFunction(p_location, p_cName,
-                           p_location->uiVirtualAddress - (p_module->uiImageBase + p_function->uiRva));
-  }
+  return p_symbol->N.Name.Short ? memcpy(p_dwarf->p_cShortName, p_symbol->N.ShortName, 8)
+                                : gmBinaryReaderStringAt(p_dwarf->symbolNames, p_symbol->N.Name.Long);
 }
 
-bool gmDwarfSupportLookup(const char* p_cBase, const wchar_t* p_wcPath, const void* p_address, bool bIsReturn,
-                          gmSourceLocation* p_location)
+const char* gmDwarfSupportFindLine(const gmDwarf* p_dwarf, uint32_t uiRva, const char** pp_cDirectory,
+                                   uint32_t* p_uiLine)
 {
-  const ModuleInfo* p_module = findModule(p_cBase, p_wcPath);
+  const size_t lRows = countUpTo(p_dwarf->p_rows, p_dwarf->lRows, sizeof(gmLineRow), uiRva);
 
-  if (!p_module)
+  if (!lRows || p_dwarf->p_rows[lRows - 1].uiFile >= p_dwarf->lFiles)
   {
-    return false;
+    return nullptr;
   }
 
-  const uint64_t uiOffset      = (uint64_t)((const char*)p_address - p_cBase);
-  const uint32_t uiRva         = (uint32_t)(uiOffset - (bIsReturn ? 1 : 0));
-  p_location->uiVirtualAddress = p_module->uiImageBase + uiOffset;
-  lookupLine(p_module, uiRva, p_location);
-  lookupFunction(p_module, uiRva, p_location);
-  return true;
-}
-
-void gmDwarfSupportRelease()
-{
-  for (size_t l = 0; l < g_lModules; ++l)
-  {
-    ModuleInfo* p_module = &g_arrModules[l];
-
-    if (p_module->p_files)
-    {
-      gmVirtualFree(p_module->p_files, 0, FREETYPE_MEM_RELEASE); // p_rows is in the same block
-    }
-
-    if (p_module->p_symbols)
-    {
-      gmVirtualFree(p_module->p_symbols, 0, FREETYPE_MEM_RELEASE);
-    }
-
-    if (p_module->file.p_data)
-    {
-      gmBinaryReaderUnmap(p_module->file);
-    }
-
-    *p_module = (ModuleInfo){0};
-  }
-
-  g_lModules = 0;
-}
-
-void gmDwarfSupportForget()
-{
-  memset(g_arrModules, 0, sizeof(g_arrModules));
-  g_lModules = 0;
+  const SourceFile* p_file = &p_dwarf->p_files[p_dwarf->p_rows[lRows - 1].uiFile];
+  *pp_cDirectory           = p_file->p_cDirectory;
+  *p_uiLine                = p_dwarf->p_rows[lRows - 1].uiLine;
+  return p_file->p_cName ? p_file->p_cName : "?";
 }

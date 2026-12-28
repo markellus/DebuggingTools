@@ -31,31 +31,42 @@
 
 #pragma once
 
-#include "gmDebugInfo.h"
+// STD
+#include <stddef.h>
+#include <stdint.h>
+
+typedef struct gmDwarf gmDwarf;
 
 /**
- * Looks up a code address in the COFF symbol table and the DWARF .debug_line
- * section of its module. All available information is added to p_location.
+ * Opens the file of the loaded module at p_cBase for reading DWARF debug symbols.
  *
- * gmDwarfSupport is not thread-safe, the caller serializes all calls.
+ * Must be closed it with gmDwarfSupportClose.
  *
- * @param p_cBase     Base address of the loaded module that contains p_address.
- * @param p_wcPath    Path of the module file.
- * @param bIsReturn   True if p_address is a return address and the call
- *                    instruction before it should be looked up, otherwise false.
- * @param p_location  A pointer to the zeroed struct where the result should be stored.
- *
- * @return False if too many modules were looked up since gmDwarfSupportRelease, otherwise true.
+ * @return The opened module, or nullptr if the module file can not be read.
  */
-bool gmDwarfSupportLookup(const char* p_cBase, const wchar_t* p_wcPath, const void* p_address, bool bIsReturn,
-                          gmSourceLocation* p_location);
+gmDwarf* gmDwarfSupportOpen(const char* p_cBase, const wchar_t* p_wcModulePath);
 
 /**
- * Unmaps all module files and frees their tables.
+ * Unmaps the module file. p_dwarf is no longer valid after calling this function.
  */
-void gmDwarfSupportRelease();
+void gmDwarfSupportClose(gmDwarf* p_dwarf);
 
 /**
- * Drops all tables without freeing them.
+ * Returns the base address the module was linked for.
  */
-void gmDwarfSupportForget();
+uint64_t gmDwarfSupportImageBase(const gmDwarf* p_dwarf);
+
+/**
+ * Finds the function that contains the code at uiRva.
+ *
+ * @return The function name, valid until the next call, or nullptr if there is no symbol before uiRva.
+ */
+const char* gmDwarfSupportFindFunction(gmDwarf* p_dwarf, uint32_t uiRva, uint32_t* p_uiStartRva);
+
+/**
+ * Finds the source line of the code at uiRva.
+ *
+ * @return The path of the source file, or nullptr if there is no line information.
+ */
+const char* gmDwarfSupportFindLine(const gmDwarf* p_dwarf, uint32_t uiRva, const char** pp_cDirectory,
+                                   uint32_t* p_uiLine);

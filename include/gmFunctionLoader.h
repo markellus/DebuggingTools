@@ -32,6 +32,7 @@
 #pragma once
 
 // STD
+#include <stddef.h>
 #include <stdint.h>
 
 /**
@@ -39,9 +40,17 @@
  *
  * This should work regardless of the Windows version and which module actually provides the function.
  *
- * @return The first module in load order that exports the functions
+ * @param p_cModule The module name where to search for the function, or nullptr to search through all modules,
+ *                  in which case the first module that has the function is used.
+ *
+ * @return The function that has been found, or nullptr if no function with this name exists.
  */
-void* gmFunctionLoaderFind(const char* p_cName);
+void* gmFunctionLoaderFind(const char* p_cName, const char* p_cModule);
+
+/**
+ * Like gmFunctionLoaderFind, for the module that is loaded at p_cBase.
+ */
+void* gmFunctionLoaderFindAt(const char* p_cName, const char* p_cBase);
 
 /**
  * Replace all entríes in the import table of the loaded module p_cModule (file name like "msvcrt.dll")
@@ -53,3 +62,11 @@ void* gmFunctionLoaderFind(const char* p_cName);
  * @return The number of patched entries, or 0 if the module is not loaded or does not import p_target.
  */
 uint32_t gmFunctionLoaderPatch(const char* p_cModule, const void* p_target, void* p_hook);
+
+/**
+ * Call p_callback with base address, size in bytes, full path and path length of every loaded module.
+ *
+ * @warning This crashes if another thread unloads a module meanwhile.
+ */
+void gmFunctionLoaderForEachModule(void (*p_callback)(const char* p_cBase, size_t lSize, const wchar_t* p_wcPath,
+                                                      size_t lPathLength));
