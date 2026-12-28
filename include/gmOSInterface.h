@@ -248,3 +248,10 @@ void* gmAddVectoredExceptionHandler(uint32_t uiFirst, void* p_handler);
  * TerminateProcess of kernel32 for the current process.
  */
 void gmTerminateCurrentProcess(uint32_t uiExitCode);
+
+/**
+ * LdrRegisterDllNotification of ntdll. p_callback is a PLDR_DLL_NOTIFICATION_FUNCTION.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/devnotes/ldrregisterdllnotification
+ */
+bool gmLdrRegisterDllNotification(void* p_callback);

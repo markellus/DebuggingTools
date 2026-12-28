@@ -63,6 +63,7 @@ static typeof(&GetTickCount64) GetTickCount64OS;
 static typeof(&RtlCaptureStackBackTrace) RtlCaptureStackBackTraceOS;
 static typeof(&AddVectoredExceptionHandler) AddVectoredExceptionHandlerOS;
 static typeof(&TerminateProcess) TerminateProcessOS;
+static NTSTATUS(NTAPI* LdrRegisterDllNotificationOS)(ULONG, void*, void*, void**);
 static int (*VsnprintfOS)(char*, size_t, const char*, va_list);
 
 void gmOSInterfaceInit()
@@ -97,6 +98,7 @@ void gmOSInterfaceInit()
   RtlCaptureStackBackTraceOS    = gmFunctionLoaderFind("RtlCaptureStackBackTrace", nullptr);
   AddVectoredExceptionHandlerOS = gmFunctionLoaderFind("AddVectoredExceptionHandler", nullptr);
   TerminateProcessOS            = gmFunctionLoaderFind("TerminateProcess", nullptr);
+  LdrRegisterDllNotificationOS  = gmFunctionLoaderFind("LdrRegisterDllNotification", "ntdll.dll");
 }
 
 void* gmVirtualAlloc(void* p_address, size_t lSize, uint32_t uiAllocationType, uint32_t uiProtect)
@@ -372,4 +374,10 @@ void gmTerminateCurrentProcess(uint32_t uiExitCode)
     // (HANDLE)-1 is the pseudo handle GetCurrentProcess returns
     TerminateProcessOS((HANDLE)(intptr_t)-1, uiExitCode);
   }
+}
+
+bool gmLdrRegisterDllNotification(void* p_callback)
+{
+  void* p_cookie;
+  return LdrRegisterDllNotificationOS && LdrRegisterDllNotificationOS(0, p_callback, nullptr, &p_cookie) >= 0;
 }

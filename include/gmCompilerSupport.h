@@ -33,6 +33,8 @@
  * We link no C runtime, so we have to provide them.
  */
 
+#pragma once
+
 // STD
 #include <stdint.h>
 
