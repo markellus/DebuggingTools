@@ -105,6 +105,12 @@ bool gmBinaryReaderAdvance(gmBinaryCursor* p_cursor, uint64_t uiBytes)
   return true;
 }
 
+gmBinaryData gmBinaryReaderTake(gmBinaryCursor* p_cursor, uint64_t uiBytes)
+{
+  const uint8_t* p_data = p_cursor->p_position;
+  return gmBinaryReaderAdvance(p_cursor, uiBytes) ? (gmBinaryData){p_data, (size_t)uiBytes} : (gmBinaryData){0};
+}
+
 uint64_t gmBinaryReaderFixed(gmBinaryCursor* p_cursor, uint32_t uiBytes)
 {
   uint64_t uiValue = 0;

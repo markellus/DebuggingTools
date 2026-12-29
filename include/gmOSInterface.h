@@ -60,6 +60,9 @@ constexpr uint32_t FLAGSANDATTRIBUTES_FILE_ATTRIBUTE_NORMAL = 0x80;
 
 constexpr uint32_t STDHANDLE_STD_ERROR_HANDLE = (uint32_t)-12;
 
+constexpr uint32_t FLAGS_GET_MODULE_HANDLE_EX_FLAG_PIN          = 0x01;
+constexpr uint32_t FLAGS_GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS = 0x04;
+
 void gmOSInterfaceInit();
 
 /**
@@ -248,6 +251,13 @@ void* gmAddVectoredExceptionHandler(uint32_t uiFirst, void* p_handler);
  * TerminateProcess of kernel32 for the current process.
  */
 void gmTerminateCurrentProcess(uint32_t uiExitCode);
+
+/**
+ * GetModuleHandleExW of kernel32. p_module points to an HMODULE.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-getmodulehandleexw
+ */
+bool gmGetModuleHandleExW(uint32_t uiFlags, const wchar_t* p_wcModuleName, void** p_module);
 
 /**
  * LdrRegisterDllNotification of ntdll. p_callback is a PLDR_DLL_NOTIFICATION_FUNCTION.

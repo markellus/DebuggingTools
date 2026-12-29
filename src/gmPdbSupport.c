@@ -308,7 +308,7 @@ static bool readDirectory(gmPdb* p_pdb)
   const uint64_t uiBlockMap = gmBinaryReaderFixed(&cursor, 4);
 
   if (cursor.bBad || uiBlockSize < 512 || uiBlockSize > 65536 || (uiBlockSize & (uiBlockSize - 1)) ||
-      uiDirectoryBytes < 4 || uiDirectoryBytes % 4)
+      uiDirectoryBytes < 4 || uiDirectoryBytes % 4 || uiDirectoryBytes > p_pdb->file.lSize)
   {
     return false;
   }
@@ -365,18 +365,10 @@ static bool readInfo(gmPdb* p_pdb, const uint8_t* p_guid)
   gmBinaryReaderAdvance(&cursor, 16);
 
   // Named stream map
-  const uint64_t uiStringsSize = gmBinaryReaderFixed(&cursor, 4);
-  const gmBinaryData strings   = gmBinaryReaderHas(&cursor, uiStringsSize)
-                                     ? (gmBinaryData){cursor.p_position, (size_t)uiStringsSize}
-                                     : (gmBinaryData){0};
-  gmBinaryReaderAdvance(&cursor, uiStringsSize);
+  const gmBinaryData strings = gmBinaryReaderTake(&cursor, gmBinaryReaderFixed(&cursor, 4));
   gmBinaryReaderAdvance(&cursor, 4); // number of entries
-  const uint64_t uiCapacity     = gmBinaryReaderFixed(&cursor, 4);
-  const uint64_t uiPresentWords = gmBinaryReaderFixed(&cursor, 4);
-  gmBinaryCursor present = gmBinaryReaderHas(&cursor, uiPresentWords * 4)
-                               ? (gmBinaryCursor){cursor.p_position, cursor.p_position + uiPresentWords * 4, false}
-                               : (gmBinaryCursor){0};
-  gmBinaryReaderAdvance(&cursor, uiPresentWords * 4);
+  const uint64_t uiCapacity = gmBinaryReaderFixed(&cursor, 4);
+  gmBinaryCursor present    = gmBinaryReaderStart(gmBinaryReaderTake(&cursor, gmBinaryReaderFixed(&cursor, 4) * 4));
   gmBinaryReaderAdvance(&cursor, gmBinaryReaderFixed(&cursor, 4) * 4); // bit vector of the deleted buckets
   uint64_t uiNamesStream = NO_STREAM;
   uint64_t uiPresent     = 0;
@@ -412,9 +404,7 @@ static bool readInfo(gmPdb* p_pdb, const uint8_t* p_guid)
 
   if (gmBinaryReaderFixed(&table, 4) == NAMES_SIGNATURE && gmBinaryReaderAdvance(&table, 4))
   {
-    const uint64_t uiSize = gmBinaryReaderFixed(&table, 4);
-    p_pdb->names =
-        gmBinaryReaderHas(&table, uiSize) ? (gmBinaryData){table.p_position, (size_t)uiSize} : (gmBinaryData){0};
+    p_pdb->names = gmBinaryReaderTake(&table, gmBinaryReaderFixed(&table, 4));
   }
 
   return bMatch;
@@ -519,13 +509,8 @@ static bool readDbi(gmPdb* p_pdb, uint32_t uiAge)
   gmBinaryReaderAdvance(&cursor, 32); // the sizes of the other substreams, flags and machine
 
   // The substreams
-  const gmBinaryData modules = gmBinaryReaderHas(&cursor, uiModulesSize)
-                                   ? (gmBinaryData){cursor.p_position, (size_t)uiModulesSize}
-                                   : (gmBinaryData){0};
-  gmBinaryReaderAdvance(&cursor, uiModulesSize);
-  const gmBinaryData contributions = gmBinaryReaderHas(&cursor, uiContributionsSize)
-                                         ? (gmBinaryData){cursor.p_position, (size_t)uiContributionsSize}
-                                         : (gmBinaryData){0};
+  const gmBinaryData modules       = gmBinaryReaderTake(&cursor, uiModulesSize);
+  const gmBinaryData contributions = gmBinaryReaderTake(&cursor, uiContributionsSize);
 
   const size_t lCompilands = readModuleInfo(modules, nullptr);
   bool bOk                 = !cursor.bBad && uiSignature == 0xFFFFFFFF && uiDbiAge == uiAge && lCompilands;
@@ -564,15 +549,7 @@ static void readProcedures(const gmPdb* p_pdb, gmBinaryData symbols, PdbFunction
 
   while (cursor.p_position < cursor.p_end && !cursor.bBad)
   {
-    const uint64_t uiLength = gmBinaryReaderFixed(&cursor, 2);
-
-    if (!gmBinaryReaderHas(&cursor, uiLength))
-    {
-      break;
-    }
-
-    gmBinaryCursor record  = {cursor.p_position, cursor.p_position + uiLength, false};
-    cursor.p_position     += uiLength;
+    gmBinaryCursor record = gmBinaryReaderStart(gmBinaryReaderTake(&cursor, gmBinaryReaderFixed(&cursor, 2)));
 
     if (!isProcedure(gmBinaryReaderFixed(&record, 2)))
     {

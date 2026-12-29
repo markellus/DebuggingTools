@@ -69,7 +69,7 @@ constexpr uint32_t DLL_LOADED = 1;
 constexpr size_t MAX_DEMANGLE_LENGTH = 2048;
 
 /**
- * Modules with an absolute path > MAX_LONGPATH are not loaded.
+ * Modules with an absolute path > MAX_LONGPATH are cut off.
  */
 constexpr uint16_t MAX_LONGPATH = 512;
 
@@ -121,7 +121,7 @@ typedef struct
   /**
    * The full path of the loaded module.
    */
-  wchar_t p_wcPath[512];
+  wchar_t p_wcPath[MAX_LONGPATH];
 } LoadedModule;
 
 /**

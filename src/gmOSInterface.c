@@ -63,6 +63,7 @@ static typeof(&GetTickCount64) GetTickCount64OS;
 static typeof(&RtlCaptureStackBackTrace) RtlCaptureStackBackTraceOS;
 static typeof(&AddVectoredExceptionHandler) AddVectoredExceptionHandlerOS;
 static typeof(&TerminateProcess) TerminateProcessOS;
+static typeof(&GetModuleHandleExW) GetModuleHandleExWOS;
 static NTSTATUS(NTAPI* LdrRegisterDllNotificationOS)(ULONG, void*, void*, void**);
 static int (*VsnprintfOS)(char*, size_t, const char*, va_list);
 
@@ -98,6 +99,7 @@ void gmOSInterfaceInit()
   RtlCaptureStackBackTraceOS    = gmFunctionLoaderFind("RtlCaptureStackBackTrace", nullptr);
   AddVectoredExceptionHandlerOS = gmFunctionLoaderFind("AddVectoredExceptionHandler", nullptr);
   TerminateProcessOS            = gmFunctionLoaderFind("TerminateProcess", nullptr);
+  GetModuleHandleExWOS          = gmFunctionLoaderFind("GetModuleHandleExW", nullptr);
   LdrRegisterDllNotificationOS  = gmFunctionLoaderFind("LdrRegisterDllNotification", "ntdll.dll");
 }
 
@@ -354,7 +356,10 @@ __attribute__((noinline)) uint16_t gmCaptureStackBackTrace(uint32_t uiFramesToSk
     return 0;
   }
 
-  return RtlCaptureStackBackTraceOS(uiFramesToSkip + 1, uiFramesToCapture, p_arrFrames, nullptr);
+  // volatile is required here to prevent a compiler optimization with O2 or O3
+  // that would remove this function from the stack
+  volatile uint16_t iFrames = RtlCaptureStackBackTraceOS(uiFramesToSkip + 1, uiFramesToCapture, p_arrFrames, nullptr);
+  return iFrames;
 }
 
 void* gmAddVectoredExceptionHandler(uint32_t uiFirst, void* p_handler)
@@ -374,6 +379,16 @@ void gmTerminateCurrentProcess(uint32_t uiExitCode)
     // (HANDLE)-1 is the pseudo handle GetCurrentProcess returns
     TerminateProcessOS((HANDLE)(intptr_t)-1, uiExitCode);
   }
+}
+
+bool gmGetModuleHandleExW(uint32_t uiFlags, const wchar_t* p_wcModuleName, void** p_module)
+{
+  if (!GetModuleHandleExWOS)
+  {
+    return false;
+  }
+
+  return GetModuleHandleExWOS(uiFlags, p_wcModuleName, (HMODULE*)p_module);
 }
 
 bool gmLdrRegisterDllNotification(void* p_callback)

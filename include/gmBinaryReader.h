@@ -89,6 +89,11 @@ bool gmBinaryReaderHas(gmBinaryCursor* p_cursor, uint64_t uiBytes);
 bool gmBinaryReaderAdvance(gmBinaryCursor* p_cursor, uint64_t uiBytes);
 
 /**
+ * Returns the next uiBytes and advances the cursor.
+ */
+gmBinaryData gmBinaryReaderTake(gmBinaryCursor* p_cursor, uint64_t uiBytes);
+
+/**
  * Read a little-endian number of uiBytes <= 8 bytes.
  */
 uint64_t gmBinaryReaderFixed(gmBinaryCursor* p_cursor, uint32_t uiBytes);
