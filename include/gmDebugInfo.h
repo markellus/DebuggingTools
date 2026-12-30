@@ -86,12 +86,11 @@ typedef struct
 /**
  * Initializes the debug info parser.
  *
- * @param p_onUnload  TODO brauche ich gerade hier für den Memory-Guard, muss aber verallgemeinert werden weil der
- *                    Crash-Handler das später wahrscheinlich auch braucht
+ * @param p_onUnload  Callback for when a module is unloaded. Required by the memory guard.
  *
  * @return True if initialization was successful, false if this Windows version does not support it.
  */
-bool gmDebugInfoInit(void (*p_onUnload)(const char* p_cBase, size_t lSize));
+bool gmDebugInfoUseModuleTracking(void (*p_onUnload)(const char* p_cBase, size_t lSize));
 
 /**
  * Maps a code address to module, address, function and source line.

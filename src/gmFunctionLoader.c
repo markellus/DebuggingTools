@@ -34,6 +34,7 @@
  */
 
 #include "gmFunctionLoader.h"
+#include "gmCompilerSupport.h"
 #include "gmOSInterface.h"
 
 // OS
@@ -322,6 +323,47 @@ uint32_t gmFunctionLoaderPatch(const char* p_cModule, const void* p_target, void
   }
 
   return uiPatched;
+}
+
+/**
+ * Overwrite the first FUNCTION_START_SIZE bytes of a function, which are usually read-only.
+ */
+static bool writeFunctionStart(void* p_function, const void* p_code)
+{
+  uint32_t uiProtect = 0;
+
+  if (!gmVirtualProtect(p_function, FUNCTION_START_SIZE, PROTECTMODE_PAGE_EXECUTE_READWRITE, &uiProtect))
+  {
+    return false;
+  }
+
+  memcpy(p_function, p_code, FUNCTION_START_SIZE);
+  gmVirtualProtect(p_function, FUNCTION_START_SIZE, uiProtect, &uiProtect);
+  return true;
+}
+
+bool gmFunctionLoaderRedirect(void* p_function, void* p_hook, void* p_original)
+{
+  if (!p_function)
+  {
+    return false;
+  }
+
+  if (p_original)
+  {
+    memcpy(p_original, p_function, FUNCTION_START_SIZE);
+  }
+
+  // jmp [rip + 0] + the address of p_hhok
+  uint8_t p_iJump[FUNCTION_START_SIZE] = {0xFF, 0x25};
+  memcpy(p_iJump + 6, &p_hook, sizeof(p_hook));
+
+  return writeFunctionStart(p_function, p_iJump);
+}
+
+void gmFunctionLoaderRestore(void* p_function, const void* p_original)
+{
+  writeFunctionStart(p_function, p_original);
 }
 
 void gmFunctionLoaderForEachModule(void (*p_callback)(const char*, size_t, const wchar_t*, size_t))

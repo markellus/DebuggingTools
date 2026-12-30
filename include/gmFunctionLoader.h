@@ -36,6 +36,11 @@
 #include <stdint.h>
 
 /**
+ * Size of the code that gmFunctionLoaderRedirect replaces.
+ */
+constexpr size_t FUNCTION_START_SIZE = 14;
+
+/**
  * Search through the export tables of loaded modules to find the function with the given name.
  *
  * This should work regardless of the Windows version and which module actually provides the function.
@@ -62,6 +67,24 @@ void* gmFunctionLoaderFindAt(const char* p_cName, const char* p_cBase);
  * @return The number of patched entries, or 0 if the module is not loaded or does not import p_target.
  */
 uint32_t gmFunctionLoaderPatch(const char* p_cModule, const void* p_target, void* p_hook);
+
+/**
+ * Overwrite the start of p_function with a jump to p_hook. Unlike with gmFunctionLoaderPatch, this affects all callers
+ * in all modules, also those in the module of p_function. In return, the original function can not be called any more.
+ *
+ * No other thread may run the start of the function meanwhile.
+ *
+ * @param p_original Receives the FUNCTION_START_SIZE bytes that were replaced, may be nullptr. If the function is
+ *                   restored from it with gmFunctionLoaderRestore, it can be called again.
+ *
+ * @return True if the start of p_function was overwritten, otherwise false.
+ */
+bool gmFunctionLoaderRedirect(void* p_function, void* p_hook, void* p_original);
+
+/**
+ * Undo gmFunctionLoaderRedirect.
+ */
+void gmFunctionLoaderRestore(void* p_function, const void* p_original);
 
 /**
  * Call p_callback with base address, size in bytes, full path and path length of every loaded module.

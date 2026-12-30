@@ -585,7 +585,7 @@ static VOID CALLBACK onDllNotification(ULONG uiReason, const DllNotificationData
   gmReleaseSRWLockExclusive(&g_debugInfoLock);
 }
 
-bool gmDebugInfoInit(void (*p_onUnload)(const char* p_cBase, size_t lSize))
+bool gmDebugInfoUseModuleTracking(void (*p_onUnload)(const char* p_cBase, size_t lSize))
 {
   pg_onUnload = p_onUnload;
 

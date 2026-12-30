@@ -41,10 +41,11 @@ constexpr uint32_t ALLOCATIONTYPE_MEM_RESERVE = 0x2000;
 constexpr uint32_t FREETYPE_MEM_DECOMMIT = 0x4000;
 constexpr uint32_t FREETYPE_MEM_RELEASE  = 0x8000;
 
-constexpr uint32_t PROTECTMODE_PAGE_NOACCESS  = 0x01;
-constexpr uint32_t PROTECTMODE_PAGE_READONLY  = 0x02;
-constexpr uint32_t PROTECTMODE_PAGE_READWRITE = 0x04;
-constexpr uint32_t PROTECTMODE_PAGE_WRITECOPY = 0x08;
+constexpr uint32_t PROTECTMODE_PAGE_NOACCESS          = 0x01;
+constexpr uint32_t PROTECTMODE_PAGE_READONLY          = 0x02;
+constexpr uint32_t PROTECTMODE_PAGE_READWRITE         = 0x04;
+constexpr uint32_t PROTECTMODE_PAGE_WRITECOPY         = 0x08;
+constexpr uint32_t PROTECTMODE_PAGE_EXECUTE_READWRITE = 0x40;
 
 constexpr uint32_t DESIREDACCESS_GENERIC_READ  = 0x80000000;
 constexpr uint32_t DESIREDACCESS_GENERIC_WRITE = 0x40000000;
@@ -115,6 +116,20 @@ void* gmHeapReAlloc(void* p_heap, uint32_t uiFlags, void* p_memory, size_t lSize
 size_t gmHeapSize(void* p_heap, uint32_t uiFlags, const void* p_memory);
 
 /**
+ * GetProcessHeaps of kernel32. Returns the number of heaps, which can be larger than uiCapacity.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/heapapi/nf-heapapi-getprocessheaps
+ */
+uint32_t gmGetProcessHeaps(uint32_t uiCapacity, void** p_arrHeaps);
+
+/**
+ * LeaveCriticalSection of kernel32. p_lock points to a CRITICAL_SECTION.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-leavecriticalsection
+ */
+void gmLeaveCriticalSection(void* p_lock);
+
+/**
  * CreateFileW of kernel32.
  *
  * https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew
@@ -163,6 +178,14 @@ bool gmCloseHandle(void* p_handle);
  * https://learn.microsoft.com/en-us/windows/win32/api/stringapiset/nf-stringapiset-multibytetowidechar
  */
 int gmMultiByteToWideChar(uint32_t uiCodePage, const char* p_cText, int iTextLength, wchar_t* p_wcBuffer,
+                          int iBufferLength);
+
+/**
+ * WideCharToMultiByte of kernel32, without flags.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/stringapiset/nf-stringapiset-widechartomultibyte
+ */
+int gmWideCharToMultiByte(uint32_t uiCodePage, const wchar_t* p_wcText, int iTextLength, char* p_cBuffer,
                           int iBufferLength);
 
 /**
@@ -239,6 +262,115 @@ uint64_t gmGetTickCount64();
  * https://learn.microsoft.com/en-us/windows/win32/debug/capturestackbacktrace
  */
 uint16_t gmCaptureStackBackTrace(uint32_t uiFramesToSkip, uint32_t uiFramesToCapture, void** p_arrFrames);
+
+/**
+ * RtlLookupFunctionEntry of ntdll. Returns a RUNTIME_FUNCTION.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-rtllookupfunctionentry
+ */
+void* gmRtlLookupFunctionEntry(uint64_t uiAddress, uint64_t* p_uiImageBase);
+
+/**
+ * RtlVirtualUnwind of ntdll without calling handlers. p_function is a RUNTIME_FUNCTION, p_context points to a CONTEXT.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-rtlvirtualunwind
+ */
+void gmRtlVirtualUnwind(uint64_t uiImageBase, uint64_t uiAddress, void* p_function, void* p_context);
+
+/**
+ * CreateThread of kernel32 with default settings. p_function is a LPTHREAD_START_ROUTINE. Returns nullptr on failure.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createthread
+ */
+void* gmCreateThread(void* p_function, void* p_parameter);
+
+/**
+ * OpenThread of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-openthread
+ */
+void* gmOpenThread(uint32_t uiDesiredAccess, uint32_t uiThreadId);
+
+/**
+ * NtGetNextThread of ntdll for the current process. Returns a new handle to the thread that was created after p_thread,
+ * or to the first one if p_thread is nullptr. Returns nullptr after the last one.
+ */
+void* gmNtGetNextThread(void* p_thread, uint32_t uiDesiredAccess);
+
+/**
+ * NtQueryInformationThread of ntdll. uiInfoClass is a THREADINFOCLASS.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntqueryinformationthread
+ */
+bool gmNtQueryInformationThread(void* p_thread, uint32_t uiInfoClass, void* p_info, uint32_t uiInfoSize);
+
+/**
+ * SuspendThread of kernel32. The thread can still run for a moment, until gmGetThreadContext has been called for it.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-suspendthread
+ */
+bool gmSuspendThread(void* p_thread);
+
+/**
+ * ResumeThread of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-resumethread
+ */
+void gmResumeThread(void* p_thread);
+
+/**
+ * GetThreadContext of kernel32. p_context points to a CONTEXT.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadcontext
+ */
+bool gmGetThreadContext(void* p_thread, void* p_context);
+
+/**
+ * CreateEventW of kernel32 without a name. The event is not set.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-createeventw
+ */
+void* gmCreateEventW();
+
+/**
+ * SetEvent of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-setevent
+ */
+bool gmSetEvent(void* p_event);
+
+/**
+ * WaitForSingleObject of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-waitforsingleobject
+ */
+uint32_t gmWaitForSingleObject(void* p_handle, uint32_t uiMilliseconds);
+
+/**
+ * RaiseException of kernel32 with EXCEPTION_NONCONTINUABLE and without arguments.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-raiseexception
+ */
+void gmRaiseException(uint32_t uiExceptionCode);
+
+/**
+ * SetThreadErrorMode of kernel32.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/api/errhandlingapi/nf-errhandlingapi-setthreaderrormode
+ */
+void gmSetThreadErrorMode(uint32_t uiMode);
+
+/**
+ * RtlGetVersion of ntdll. p_version points to an OSVERSIONINFOW.
+ *
+ * https://learn.microsoft.com/en-us/windows/win32/devnotes/rtlgetversion
+ */
+void gmRtlGetVersion(void* p_version);
+
+/**
+ * True if a debugger is attached to this process. This is not IsDebuggerPresent from kernel32
+ */
+bool gmIsDebuggerPresent();
 
 /**
  * AddVectoredExceptionHandler of kernel32. p_handler is a PVECTORED_EXCEPTION_HANDLER.

@@ -34,6 +34,7 @@
 #include "gmFunctionLoader.h"
 
 #include <windows.h>
+#include <winternl.h>
 
 static typeof(&VirtualAlloc) VirtualAllocOS;
 static typeof(&VirtualFree) VirtualFreeOS;
@@ -43,6 +44,8 @@ static typeof(&HeapAlloc) HeapAllocOS;
 static typeof(&HeapFree) HeapFreeOS;
 static typeof(&HeapReAlloc) HeapReallocOS;
 static typeof(&HeapSize) HeapSizeOS;
+static typeof(&GetProcessHeaps) GetProcessHeapsOS;
+static typeof(&LeaveCriticalSection) LeaveCriticalSectionOS;
 
 static typeof(&CreateFileW) CreateFileWOS;
 static typeof(&WriteFile) WriteFileOS;
@@ -52,6 +55,7 @@ static typeof(&MapViewOfFile) MapViewOfFileOS;
 static typeof(&UnmapViewOfFile) UnmapViewOfFileOS;
 static typeof(&CloseHandle) CloseHandleOS;
 static typeof(&MultiByteToWideChar) MultiByteToWideCharOS;
+static typeof(&WideCharToMultiByte) WideCharToMultiByteOS;
 static typeof(&GetStdHandle) GetStdHandleOS;
 static typeof(&VirtualQuery) VirtualQueryOS;
 static typeof(&AcquireSRWLockExclusive) AcquireSRWLockExclusiveOS;
@@ -61,10 +65,25 @@ static typeof(&GetCurrentThreadId) GetCurrentThreadIdOS;
 static typeof(&Sleep) SleepOS;
 static typeof(&GetTickCount64) GetTickCount64OS;
 static typeof(&RtlCaptureStackBackTrace) RtlCaptureStackBackTraceOS;
+static typeof(&RtlLookupFunctionEntry) RtlLookupFunctionEntryOS;
+static typeof(&RtlVirtualUnwind) RtlVirtualUnwindOS;
+static typeof(&CreateThread) CreateThreadOS;
+static typeof(&OpenThread) OpenThreadOS;
+static typeof(&SuspendThread) SuspendThreadOS;
+static typeof(&ResumeThread) ResumeThreadOS;
+static typeof(&GetThreadContext) GetThreadContextOS;
+static typeof(&CreateEventW) CreateEventWOS;
+static typeof(&SetEvent) SetEventOS;
+static typeof(&WaitForSingleObject) WaitForSingleObjectOS;
+static typeof(&RaiseException) RaiseExceptionOS;
+static typeof(&SetThreadErrorMode) SetThreadErrorModeOS;
+static typeof(&NtQueryInformationThread) NtQueryInformationThreadOS;
 static typeof(&AddVectoredExceptionHandler) AddVectoredExceptionHandlerOS;
 static typeof(&TerminateProcess) TerminateProcessOS;
 static typeof(&GetModuleHandleExW) GetModuleHandleExWOS;
 static NTSTATUS(NTAPI* LdrRegisterDllNotificationOS)(ULONG, void*, void*, void**);
+static NTSTATUS(NTAPI* NtGetNextThreadOS)(HANDLE, HANDLE, ACCESS_MASK, ULONG, ULONG, HANDLE*);
+static NTSTATUS(NTAPI* RtlGetVersionOS)(OSVERSIONINFOW*);
 static int (*VsnprintfOS)(char*, size_t, const char*, va_list);
 
 void gmOSInterfaceInit()
@@ -78,6 +97,9 @@ void gmOSInterfaceInit()
   HeapReallocOS = gmFunctionLoaderFind("HeapReAlloc", nullptr);
   HeapSizeOS    = gmFunctionLoaderFind("HeapSize", nullptr);
 
+  GetProcessHeapsOS      = gmFunctionLoaderFind("GetProcessHeaps", nullptr);
+  LeaveCriticalSectionOS = gmFunctionLoaderFind("LeaveCriticalSection", nullptr);
+
   CreateFileWOS         = gmFunctionLoaderFind("CreateFileW", nullptr);
   WriteFileOS           = gmFunctionLoaderFind("WriteFile", nullptr);
   GetFileSizeExOS       = gmFunctionLoaderFind("GetFileSizeEx", nullptr);
@@ -86,6 +108,7 @@ void gmOSInterfaceInit()
   UnmapViewOfFileOS     = gmFunctionLoaderFind("UnmapViewOfFile", nullptr);
   CloseHandleOS         = gmFunctionLoaderFind("CloseHandle", nullptr);
   MultiByteToWideCharOS = gmFunctionLoaderFind("MultiByteToWideChar", nullptr);
+  WideCharToMultiByteOS = gmFunctionLoaderFind("WideCharToMultiByte", nullptr);
   GetStdHandleOS        = gmFunctionLoaderFind("GetStdHandle", nullptr);
   VsnprintfOS           = gmFunctionLoaderFind("_vsnprintf", nullptr);
 
@@ -97,6 +120,21 @@ void gmOSInterfaceInit()
   SleepOS                       = gmFunctionLoaderFind("Sleep", nullptr);
   GetTickCount64OS              = gmFunctionLoaderFind("GetTickCount64", nullptr);
   RtlCaptureStackBackTraceOS    = gmFunctionLoaderFind("RtlCaptureStackBackTrace", nullptr);
+  RtlLookupFunctionEntryOS      = gmFunctionLoaderFind("RtlLookupFunctionEntry", "ntdll.dll");
+  RtlVirtualUnwindOS            = gmFunctionLoaderFind("RtlVirtualUnwind", "ntdll.dll");
+  CreateThreadOS                = gmFunctionLoaderFind("CreateThread", nullptr);
+  OpenThreadOS                  = gmFunctionLoaderFind("OpenThread", nullptr);
+  SuspendThreadOS               = gmFunctionLoaderFind("SuspendThread", nullptr);
+  ResumeThreadOS                = gmFunctionLoaderFind("ResumeThread", nullptr);
+  GetThreadContextOS            = gmFunctionLoaderFind("GetThreadContext", nullptr);
+  NtGetNextThreadOS             = gmFunctionLoaderFind("NtGetNextThread", "ntdll.dll");
+  NtQueryInformationThreadOS    = gmFunctionLoaderFind("NtQueryInformationThread", "ntdll.dll");
+  CreateEventWOS                = gmFunctionLoaderFind("CreateEventW", nullptr);
+  SetEventOS                    = gmFunctionLoaderFind("SetEvent", nullptr);
+  WaitForSingleObjectOS         = gmFunctionLoaderFind("WaitForSingleObject", nullptr);
+  RaiseExceptionOS              = gmFunctionLoaderFind("RaiseException", nullptr);
+  SetThreadErrorModeOS          = gmFunctionLoaderFind("SetThreadErrorMode", nullptr);
+  RtlGetVersionOS               = gmFunctionLoaderFind("RtlGetVersion", "ntdll.dll");
   AddVectoredExceptionHandlerOS = gmFunctionLoaderFind("AddVectoredExceptionHandler", nullptr);
   TerminateProcessOS            = gmFunctionLoaderFind("TerminateProcess", nullptr);
   GetModuleHandleExWOS          = gmFunctionLoaderFind("GetModuleHandleExW", nullptr);
@@ -171,6 +209,24 @@ size_t gmHeapSize(void* p_heap, uint32_t uiFlags, const void* p_memory)
   }
 
   return HeapSizeOS(p_heap, uiFlags, p_memory);
+}
+
+uint32_t gmGetProcessHeaps(uint32_t uiCapacity, void** p_arrHeaps)
+{
+  if (!GetProcessHeapsOS)
+  {
+    return 0;
+  }
+
+  return GetProcessHeapsOS(uiCapacity, p_arrHeaps);
+}
+
+void gmLeaveCriticalSection(void* p_lock)
+{
+  if (LeaveCriticalSectionOS)
+  {
+    LeaveCriticalSectionOS(p_lock);
+  }
 }
 
 void* gmCreateFileW(const wchar_t* p_wcFileName, uint32_t uiDesiredAccess, uint32_t uiShareMode,
@@ -260,6 +316,17 @@ int gmMultiByteToWideChar(uint32_t uiCodePage, const char* p_cText, int iTextLen
   }
 
   return MultiByteToWideCharOS(uiCodePage, 0, p_cText, iTextLength, p_wcBuffer, iBufferLength);
+}
+
+int gmWideCharToMultiByte(uint32_t uiCodePage, const wchar_t* p_wcText, int iTextLength, char* p_cBuffer,
+                          int iBufferLength)
+{
+  if (!WideCharToMultiByteOS)
+  {
+    return 0;
+  }
+
+  return WideCharToMultiByteOS(uiCodePage, 0, p_wcText, iTextLength, p_cBuffer, iBufferLength, nullptr, nullptr);
 }
 
 void* gmGetStdHandle(uint32_t uiStdHandle)
@@ -360,6 +427,153 @@ __attribute__((noinline)) uint16_t gmCaptureStackBackTrace(uint32_t uiFramesToSk
   // that would remove this function from the stack
   volatile uint16_t iFrames = RtlCaptureStackBackTraceOS(uiFramesToSkip + 1, uiFramesToCapture, p_arrFrames, nullptr);
   return iFrames;
+}
+
+void* gmRtlLookupFunctionEntry(uint64_t uiAddress, uint64_t* p_uiImageBase)
+{
+  if (!RtlLookupFunctionEntryOS)
+  {
+    return nullptr;
+  }
+
+  return RtlLookupFunctionEntryOS(uiAddress, p_uiImageBase, nullptr);
+}
+
+void gmRtlVirtualUnwind(uint64_t uiImageBase, uint64_t uiAddress, void* p_function, void* p_context)
+{
+  if (RtlVirtualUnwindOS)
+  {
+    void* p_handlerData;
+    DWORD64 uiFrame;
+    RtlVirtualUnwindOS(UNW_FLAG_NHANDLER, uiImageBase, uiAddress, p_function, p_context, &p_handlerData, &uiFrame,
+                       nullptr);
+  }
+}
+
+void* gmCreateThread(void* p_function, void* p_parameter)
+{
+  if (!CreateThreadOS)
+  {
+    return nullptr;
+  }
+
+  return CreateThreadOS(nullptr, 0, (LPTHREAD_START_ROUTINE)p_function, p_parameter, 0, nullptr);
+}
+
+void* gmOpenThread(uint32_t uiDesiredAccess, uint32_t uiThreadId)
+{
+  if (!OpenThreadOS)
+  {
+    return nullptr;
+  }
+
+  return OpenThreadOS(uiDesiredAccess, FALSE, uiThreadId);
+}
+
+void* gmNtGetNextThread(void* p_thread, uint32_t uiDesiredAccess)
+{
+  HANDLE p_next = nullptr;
+
+  // GetCurrentProcess returns (HANDLE)-1
+  if (!NtGetNextThreadOS || NtGetNextThreadOS((HANDLE)(intptr_t)-1, p_thread, uiDesiredAccess, 0, 0, &p_next) < 0)
+  {
+    return nullptr;
+  }
+
+  return p_next;
+}
+
+bool gmNtQueryInformationThread(void* p_thread, uint32_t uiInfoClass, void* p_info, uint32_t uiInfoSize)
+{
+  return NtQueryInformationThreadOS &&
+         NtQueryInformationThreadOS(p_thread, (THREADINFOCLASS)uiInfoClass, p_info, uiInfoSize, nullptr) >= 0;
+}
+
+bool gmSuspendThread(void* p_thread)
+{
+  if (!SuspendThreadOS)
+  {
+    return false;
+  }
+
+  return SuspendThreadOS(p_thread) != (DWORD)-1;
+}
+
+void gmResumeThread(void* p_thread)
+{
+  if (ResumeThreadOS)
+  {
+    ResumeThreadOS(p_thread);
+  }
+}
+
+bool gmGetThreadContext(void* p_thread, void* p_context)
+{
+  if (!GetThreadContextOS)
+  {
+    return false;
+  }
+
+  return GetThreadContextOS(p_thread, p_context);
+}
+
+void* gmCreateEventW()
+{
+  if (!CreateEventWOS)
+  {
+    return nullptr;
+  }
+
+  return CreateEventWOS(nullptr, FALSE, FALSE, nullptr);
+}
+
+bool gmSetEvent(void* p_event)
+{
+  if (!SetEventOS)
+  {
+    return false;
+  }
+
+  return SetEventOS(p_event);
+}
+
+uint32_t gmWaitForSingleObject(void* p_handle, uint32_t uiMilliseconds)
+{
+  if (!WaitForSingleObjectOS)
+  {
+    return WAIT_FAILED;
+  }
+
+  return WaitForSingleObjectOS(p_handle, uiMilliseconds);
+}
+
+void gmRaiseException(uint32_t uiExceptionCode)
+{
+  if (RaiseExceptionOS)
+  {
+    RaiseExceptionOS(uiExceptionCode, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+  }
+}
+
+void gmSetThreadErrorMode(uint32_t uiMode)
+{
+  if (SetThreadErrorModeOS)
+  {
+    SetThreadErrorModeOS(uiMode, nullptr);
+  }
+}
+
+void gmRtlGetVersion(void* p_version)
+{
+  if (RtlGetVersionOS)
+  {
+    RtlGetVersionOS(p_version);
+  }
+}
+
+bool gmIsDebuggerPresent()
+{
+  return NtCurrentTeb()->ProcessEnvironmentBlock->BeingDebugged;
 }
 
 void* gmAddVectoredExceptionHandler(uint32_t uiFirst, void* p_handler)
